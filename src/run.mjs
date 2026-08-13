@@ -15,7 +15,28 @@ import { createHash } from 'node:crypto'
 import { dirname, resolve, join, relative } from 'node:path'
 
 const SPEC_PATH = resolve(process.argv[2] ?? '.free-workers.json')
-const spec = JSON.parse(readFileSync(SPEC_PATH, 'utf8'))
+
+// Le spec manquant est l'erreur du premier lancement, à tous les coups. Une
+// trace de pile n'apprend rien ; un exemple minimal fait gagner le quart d'heure
+// qu'on passerait à chercher la forme attendue.
+let spec
+try {
+  spec = JSON.parse(readFileSync(SPEC_PATH, 'utf8'))
+} catch (e) {
+  const cause = e.code === 'ENOENT' ? 'introuvable' : `illisible (${e.message})`
+  console.error(`free-workers : ${SPEC_PATH} ${cause}.\n`)
+  console.error('Créer ce fichier, par exemple :\n')
+  console.error(JSON.stringify({
+    prompt: "Une seule action, sans condition. L'état vit sur disque.",
+    judge: 'node verifie.mjs',
+    judgeFiles: ['verifie.mjs'],
+    mode: 'objective',
+    maxIterations: 20,
+  }, null, 2))
+  console.error('\nLe juge est une commande shell : exit 0 = objectif atteint.')
+  console.error('Il relit le disque, il ne demande jamais au modèle s\'il a réussi.')
+  process.exit(64)
+}
 
 const {
   prompt,                          // ce que l'exécutant doit faire, rejoué à chaque tour

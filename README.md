@@ -33,8 +33,15 @@ Dans le repo cible, un fichier `.free-workers.json` :
 ```
 
 ```bash
-npx free-workers .free-workers.json
+npm install -g github:oscardcstudio-cell/free-workers#v0.2.0
+cd /chemin/du/repo/cible
+free-workers                     # lit .free-workers.json du dossier courant
 ```
+
+**Ne pas l'ajouter au `package.json` du repo cible.** C'est un outil de poste de
+travail, il ne s'exécute jamais en production — et une dépendance `github:` privée
+ou `file:` voisine casse tout build distant, qui ne voit ni votre compte GitHub ni
+vos dossiers. Le repo cible ne contient que le spec et le juge.
 
 | Champ | Défaut | Rôle |
 |---|---|---|
