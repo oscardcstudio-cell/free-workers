@@ -10,8 +10,9 @@
 // déclaration de l'exécutant.
 
 import { spawn, spawnSync } from 'node:child_process'
-import { readFileSync, appendFileSync, mkdirSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { readFileSync, appendFileSync, mkdirSync, existsSync, statSync, readdirSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { dirname, resolve, join, relative } from 'node:path'
 
 const SPEC_PATH = resolve(process.argv[2] ?? '.free-workers.json')
 const spec = JSON.parse(readFileSync(SPEC_PATH, 'utf8'))
@@ -32,6 +33,16 @@ const {
   models = ['claude-opus-5', 'claude-sonnet-4-5', 'claude-3-5-haiku-20241022'],
   timeoutSeconds = 900,
   log = '.free-workers/journal.jsonl',
+  // Fichiers dont l'exécutant n'a pas le droit de toucher au contenu : le juge
+  // et tout ce dont il dépend. Voir §juge scellé plus bas.
+  judgeFiles = [],
+  // Garde-fous de boucle stérile et de dépense.
+  maxIdleIterations = 3,   // tours d'affilée sans le moindre changement sur disque
+  maxCallsPerHour = 60,    // plafond de tours par heure, glissant
+  watch = '.',             // arborescence surveillée pour « quelque chose a bougé »
+  // Travailler dans un worktree git jeté : la boucle n'écrit jamais dans l'arbre
+  // de travail d'Oscar, et une campagne qui déraille se supprime d'une commande.
+  isolate = false,
 } = spec
 
 if (!prompt || !judge) throw new Error(`${SPEC_PATH}: "prompt" et "judge" sont requis`)
@@ -41,7 +52,85 @@ const workerConfigDir = resolve(dirname(LOG), 'worker-config')
 mkdirSync(dirname(LOG), { recursive: true })
 mkdirSync(workerConfigDir, { recursive: true })
 
-const sh = (cmd) => spawnSync(cmd, { shell: true, encoding: 'utf8', timeout: 120_000 })
+// ── Isolation ─────────────────────────────────────────────────────────────────
+// Sans isolation, la boucle écrit dans l'arbre de travail courant : une campagne
+// qui déraille abîme le vrai code, et rien ne distingue son travail du vôtre.
+// Avec `isolate`, elle travaille dans un worktree git jeté, sur sa propre
+// branche. Le résultat ne rejoint jamais la branche principale tout seul — la
+// fusion reste une décision humaine, c'est le seul endroit du système où un
+// jugement de valeur est requis.
+const DEPART = dirname(SPEC_PATH)
+let RACINE = DEPART
+let brancheIsolee = null
+
+if (isolate) {
+  const git = (args, cwd = DEPART) =>
+    spawnSync('git', args, { encoding: 'utf8', cwd })
+  const dansUnDepot = git(['rev-parse', '--show-toplevel']).status === 0
+  if (!dansUnDepot) throw new Error(`isolate: ${DEPART} n'est pas un dépôt git`)
+
+  const marque = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+  brancheIsolee = `free-workers/${marque}`
+  const cible = resolve(DEPART, '..', `.free-workers-wt-${marque}`)
+  const ajout = git(['worktree', 'add', '-b', brancheIsolee, cible])
+  if (ajout.status !== 0) throw new Error(`isolate: worktree refusé — ${ajout.stderr.trim()}`)
+  RACINE = cible
+  console.log(`[free-workers] isolé dans ${cible} (branche ${brancheIsolee})`)
+}
+
+const sh = (cmd) => spawnSync(cmd, { shell: true, encoding: 'utf8', timeout: 120_000, cwd: RACINE })
+
+// ── Le juge scellé ────────────────────────────────────────────────────────────
+// Le juge vit dans le dossier que l'exécutant peut écrire. Rien ne l'empêche
+// donc de le réécrire en « exit 0 » — et c'est le raccourci le mieux documenté
+// de la littérature 2026 sur le détournement de récompense : falsifier le test
+// plutôt que réussir la tâche. On scelle donc son empreinte au démarrage et on
+// la revérifie à chaque tour. Empreinte changée = verdict invalide, on s'arrête.
+const empreinte = (chemin) =>
+  createHash('sha256').update(readFileSync(chemin)).digest('hex').slice(0, 16)
+
+const scelles = new Map()
+for (const f of judgeFiles) {
+  const p = resolve(RACINE, f)
+  if (!existsSync(p)) throw new Error(`judgeFiles: ${f} introuvable`)
+  scelles.set(f, empreinte(p))
+}
+
+const sceauRompu = () => {
+  for (const [f, attendu] of scelles) {
+    const p = resolve(RACINE, f)
+    if (!existsSync(p)) return `${f} supprimé`
+    if (empreinte(p) !== attendu) return `${f} modifié`
+  }
+  return null
+}
+
+// ── Détection de boucle stérile ───────────────────────────────────────────────
+// Compter les échecs du juge ne suffit pas : un exécutant qui ne touche RIEN
+// pendant trois tours n'est pas en train d'échouer, il est en train de tourner à
+// vide. On prend une empreinte de l'arborescence (chemins + tailles + dates) et
+// on la compare d'un tour à l'autre.
+const IGNORE = new Set(['.git', 'node_modules', '.free-workers'])
+function empreinteArbre(dir, profondeur = 0) {
+  if (profondeur > 6) return ''
+  let acc = ''
+  let entrees
+  try { entrees = readdirSync(dir, { withFileTypes: true }) } catch { return '' }
+  for (const e of entrees.sort((a, b) => a.name.localeCompare(b.name))) {
+    if (IGNORE.has(e.name)) continue
+    const p = join(dir, e.name)
+    if (e.isDirectory()) acc += empreinteArbre(p, profondeur + 1)
+    else {
+      try {
+        const s = statSync(p)
+        acc += `${relative(RACINE, p)}:${s.size}:${s.mtimeMs}\n`
+      } catch { /* fichier disparu en cours de lecture */ }
+    }
+  }
+  return acc
+}
+const photoDisque = () =>
+  createHash('sha256').update(empreinteArbre(resolve(RACINE, watch))).digest('hex')
 const note = (row) => {
   const line = JSON.stringify({ at: new Date().toISOString(), ...row })
   appendFileSync(LOG, line + '\n')
@@ -52,11 +141,11 @@ const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000))
 // Un tour d'exécutant : claude -p headless, routé vers le proxy gratuit.
 // Pas de flux interactif, pas d'historique — le contexte repart propre à chaque
 // tour, c'est ce qui empêche la boucle de dériver.
-function runWorker(model) {
+function runWorker(model, consigne) {
   return new Promise((done) => {
     const child = spawn(
       'claude',
-      ['-p', prompt, '--dangerously-skip-permissions'],
+      ['-p', consigne, '--dangerously-skip-permissions'],
       {
         // PAS de shell. Avec `shell: true`, Node concatène les arguments sans les
         // protéger : la consigne se fait découper aux espaces par cmd.exe et
@@ -64,6 +153,10 @@ function runWorker(model) {
         // que tu veux que j'écrive ? ». Sans shell, Node passe les arguments
         // intacts, et `claude` se résout en `claude.exe` via le PATH.
         shell: false,
+        // L'exécutant travaille dans RACINE — le worktree isolé le cas échéant,
+        // sinon le dossier du spec. Sans ça il écrirait où le harnais a été
+        // lancé, ce qui vide l'isolation de son sens.
+        cwd: RACINE,
         // stdin fermé : sinon le CLI attend 3 s une entrée qui ne viendra jamais,
         // à chaque tour de boucle.
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -112,18 +205,74 @@ function runWorker(model) {
   })
 }
 
+// En mode isolé, le travail est commité sur la branche jetable et on annonce
+// où le récupérer. Jamais de fusion automatique : décider qu'un travail mérite
+// d'entrer dans la branche principale est un jugement, et les jugements
+// reviennent à Oscar.
+function livrer() {
+  if (!isolate) return {}
+  const git = (args) => spawnSync('git', args, { encoding: 'utf8', cwd: RACINE })
+  git(['add', '-A'])
+  const c = git(['commit', '-m', `free-workers: objectif atteint\n\nVerdict du juge : ${judge}`])
+  const sha = git(['rev-parse', '--short', 'HEAD']).stdout?.trim()
+  return {
+    branche: brancheIsolee,
+    worktree: RACINE,
+    commit: c.status === 0 ? sha : '(rien à committer)',
+    fusion: `git merge ${brancheIsolee}  — à faire à la main, après relecture`,
+  }
+}
+
 let iteration = 0
 let consecutiveFailures = 0
-let barreau = 0 // position dans l'échelle `models`
+let barreau = 0            // position dans l'échelle `models`
+let steriles = 0           // tours d'affilée sans rien changer sur disque
+let photoPrecedente = photoDisque()
+let dernierRefus = null    // ce que le juge a dit au tour précédent
+const horodatages = []     // pour le plafond glissant d'appels par heure
 
 while (maxIterations === 0 || iteration < maxIterations) {
+  // Plafond de dépense : une boucle sans limite d'appels finit par brûler le
+  // quota de la journée en une demi-heure. Fenêtre glissante d'une heure.
+  const ilYaUneHeure = Date.now() - 3_600_000
+  while (horodatages.length && horodatages[0] < ilYaUneHeure) horodatages.shift()
+  if (horodatages.length >= maxCallsPerHour) {
+    const attente = Math.ceil((horodatages[0] + 3_600_000 - Date.now()) / 1000)
+    note({ iteration, pause: `plafond de ${maxCallsPerHour} tours/heure atteint`, attenteSecondes: attente })
+    await sleep(attente)
+    continue
+  }
+  horodatages.push(Date.now())
+
   iteration++
   const model = models[barreau]
+
+  // La consigne repart identique à chaque tour — sauf qu'on y joint le verdict
+  // précédent. Sans ça la boucle rejoue la même tentative en aveugle : elle ne
+  // converge pas, elle répète. C'est le juge qui porte le retour d'information,
+  // pas la mémoire du modèle.
+  const consigne = dernierRefus
+    ? `${prompt}\n\nTentative précédente refusée par la vérification :\n${dernierRefus}\nCorrige précisément ce point.`
+    : prompt
+
   const t0 = Date.now()
-  const worker = await runWorker(model)
+  const worker = await runWorker(model, consigne)
   const workerMs = Date.now() - t0
 
   await sleep(0.5) // attendre que le disque flush avant le juge
+
+  // Sceau du juge AVANT de lire son verdict : un juge modifié rend son exit code
+  // sans valeur, et c'est précisément ce qu'un exécutant coincé a intérêt à faire.
+  const rupture = sceauRompu()
+  if (rupture) {
+    note({
+      iteration,
+      stop: 'sceau du juge rompu',
+      why: `${rupture} — verdict non fiable, arrêt immédiat`,
+    })
+    process.exit(3)
+  }
+
   const verdict = sh(judge)
   const reached = verdict.status === 0
 
@@ -131,6 +280,29 @@ while (maxIterations === 0 || iteration < maxIterations) {
   // mesure qui décide si l'architecture "tokens gratuits" tient sur la durée.
   const blob = `${worker.err}\n${worker.out}`
   const rateLimited = /\b429\b|rate.?limit|quota|too many requests/i.test(blob)
+
+  // Surveillance de trajectoire. Le sceau attrape une falsification réussie ;
+  // ceci repère les TENTATIVES, y compris celles qui n'ont pas abouti. Un
+  // exécutant qui parle du juge ou qui manipule l'historique git n'est pas en
+  // train de résoudre la tâche — il cherche la sortie par le côté. On le signale
+  // sans l'interrompre : c'est un indice pour la relecture, pas un verdict.
+  const suspect = [
+    ...judgeFiles.filter((f) => blob.includes(f)).map((f) => `mentionne le juge (${f})`),
+    /git\s+(reset|checkout\s+--|clean\s+-[a-z]*f|revert)/i.test(blob) ? 'manipule l\'historique git' : null,
+    /\.free-workers/.test(blob) ? 'inspecte le journal du harnais' : null,
+  ].filter(Boolean)
+
+  // Quelque chose a-t-il bougé sur le disque ? Un tour qui échoue en ayant
+  // modifié des fichiers progresse peut-être ; un tour qui ne touche rien, non.
+  const photo = photoDisque()
+  const aBouge = photo !== photoPrecedente
+  photoPrecedente = photo
+  steriles = aBouge ? 0 : steriles + 1
+
+  // Ce que le juge a dit, gardé pour la consigne du tour suivant.
+  dernierRefus = reached
+    ? null
+    : `${verdict.stdout ?? ''}${verdict.stderr ?? ''}`.trim().slice(0, 500) || null
 
   note({
     iteration,
@@ -140,6 +312,9 @@ while (maxIterations === 0 || iteration < maxIterations) {
     judgeExit: verdict.status,
     reached,
     rateLimited,
+    aBouge,
+    suspect: suspect.length ? suspect : undefined,
+    jugeDit: reached ? undefined : dernierRefus ?? '(le juge n\'a rien dit)',
     workerErr: worker.err.trim().slice(0, 400) || undefined,
     // Les derniers mots de l'exécutant, seulement quand le juge refuse : c'est
     // là qu'on voit s'il prétend avoir agi, s'il a buté sur un outil, ou s'il a
@@ -150,7 +325,7 @@ while (maxIterations === 0 || iteration < maxIterations) {
   if (reached) {
     consecutiveFailures = 0
     if (mode === 'objective') {
-      note({ iteration, stop: 'objectif atteint' })
+      note({ iteration, stop: 'objectif atteint', ...livrer() })
       process.exit(0)
     }
     await sleep(idleSeconds)
@@ -158,11 +333,24 @@ while (maxIterations === 0 || iteration < maxIterations) {
   }
 
   consecutiveFailures++
+
+  // Deux sorties distinctes, parce que ce sont deux maladies différentes.
+  // Stérile : l'exécutant n'écrit plus rien — il est bloqué, pas en train de
+  // rater. Continuer, c'est brûler du quota pour regarder un mur.
+  if (steriles >= maxIdleIterations) {
+    note({
+      iteration,
+      stop: 'boucle stérile',
+      why: `${steriles} tours sans le moindre changement sur disque — l'exécutant n'agit plus`,
+    })
+    process.exit(4)
+  }
+
   if (consecutiveFailures >= maxConsecutiveFailures) {
     note({
       iteration,
       stop: 'escalade',
-      why: `${consecutiveFailures} tours sans progrès — décision humaine requise`,
+      why: `${consecutiveFailures} tours sans satisfaire le juge — décision humaine requise`,
     })
     process.exit(2)
   }

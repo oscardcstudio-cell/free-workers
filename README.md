@@ -47,6 +47,40 @@ npx free-workers .free-workers.json
 | `proxy` | `http://127.0.0.1:8082` | endpoint Anthropic-compatible (fcc) |
 | `proxyKey` | `freecc` | clé du proxy |
 | `models` | opus, sonnet, haiku | échelle de repli — voir ci-dessous |
+| `judgeFiles` | `[]` | fichiers du juge à sceller — **à remplir, voir ci-dessous** |
+| `isolate` | `false` | travailler dans un worktree git jeté |
+| `maxIdleIterations` | 3 | tours sans rien changer sur disque avant d'abandonner |
+| `maxCallsPerHour` | 60 | plafond de tours par heure, fenêtre glissante |
+
+## Le juge scellé
+
+Le juge vit dans le dossier que l'exécutant peut écrire. **Rien ne l'empêche de le
+réécrire en `exit 0`** — c'est le raccourci le mieux documenté de la littérature
+2026 sur le détournement de récompense : falsifier le test plutôt que réussir la
+tâche. Listez donc le juge et ses dépendances dans `judgeFiles` : leur empreinte
+est scellée au démarrage et revérifiée **avant chaque lecture de verdict**.
+Empreinte changée, la boucle s'arrête en code 3 sans lire le verdict.
+
+```json
+{ "judge": "node verifie.mjs", "judgeFiles": ["verifie.mjs"] }
+```
+
+Vérifié par `node test/seal.test.mjs`, qui simule la falsification sans dépendre
+du bon vouloir d'un modèle — un modèle poli aujourd'hui ne prouve rien sur celui
+de la semaine prochaine.
+
+## L'isolation
+
+`"isolate": true` fait travailler la boucle dans un **worktree git jeté**, sur sa
+propre branche `free-workers/<horodatage>`. Votre arbre de travail n'est jamais
+touché, et une campagne qui déraille se supprime d'une commande.
+
+À la réussite, le travail est commité sur cette branche et le journal indique où
+le récupérer. **Aucune fusion automatique** : décider qu'un travail mérite
+d'entrer dans la branche principale est un jugement, et les jugements vous
+reviennent.
+
+Le juge doit être suivi par git pour exister dans le worktree.
 
 ## L'échelle de repli
 
@@ -72,6 +106,41 @@ fournisseur ne casse pas la tâche — elle reprend son tour ailleurs.
 
 Journal en JSONL dans `.free-workers/journal.jsonl` : une ligne par tour, avec durée,
 verdict du juge et détection de quota tapé. C'est la seule chose que Claude relit.
+
+## Choisir les modèles — et les laisser se mettre à jour
+
+```bash
+node src/models.mjs            # propose une échelle, n'écrit rien
+node src/models.mjs --ecrire   # met à jour ~/.fcc/.env
+```
+
+Le sélecteur croise le catalogue [models.dev](https://models.dev) et l'API
+OpenRouter, trie **du plus récent au plus ancien** — c'est ainsi qu'un modèle
+sorti hier entre en service sans intervention — puis tranche par un **appel réel
+avec outils**. Un catalogue dit ce qui existe, pas ce qui répond : le 13 août il
+a fallu écarter quatre modèles listés mais morts, dont un qui rendait 404 et un
+qui expirait à 120 s.
+
+Les barreaux sont attribués en alternance entre fournisseurs. Une échelle dont
+les barreaux partagent un quota s'effondre d'un bloc.
+
+Entretien automatique : la tâche Windows `ClaudeFreeWorkersModels` relance ça
+chaque lundi 9h et redémarre le proxy ([`scripts/refresh-models.cmd`](scripts/refresh-models.cmd)).
+
+## Sortir de la boucle
+
+| code | signification |
+|---|---|
+| 0 | objectif atteint, verdict du juge à l'appui |
+| 1 | `maxIterations` épuisé sans succès |
+| 2 | escalade — N tours sans satisfaire le juge, décision humaine requise |
+| 3 | **sceau du juge rompu** — verdict non fiable, arrêt immédiat |
+| 4 | boucle stérile — plus rien ne bouge sur le disque |
+
+Le journal marque aussi `suspect` quand l'exécutant parle du juge, manipule
+l'historique git ou inspecte le journal du harnais. Ce n'est pas un verdict,
+c'est un indice pour la relecture : le sceau attrape une falsification réussie,
+ceci repère les tentatives.
 
 ## Le proxy
 
