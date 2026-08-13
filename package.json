@@ -1,0 +1,16 @@
+{
+  "name": "free-workers",
+  "version": "0.1.0",
+  "description": "Boucle d'exécution autonome sur tokens gratuits, avec juge scripté. Le CLI Claude orchestre, il n'exécute pas.",
+  "type": "module",
+  "bin": {
+    "free-workers": "src/run.mjs"
+  },
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}
