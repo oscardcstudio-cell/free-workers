@@ -90,9 +90,35 @@ if (isolate) {
   const dansUnDepot = git(['rev-parse', '--show-toplevel']).status === 0
   if (!dansUnDepot) throw new Error(`isolate: ${DEPART} n'est pas un dépôt git`)
 
-  const marque = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
-  brancheIsolee = `free-workers/${marque}`
-  const cible = resolve(DEPART, '..', `.free-workers-wt-${marque}`)
+  // Emplacement : DANS le dépôt, sous .claude/worktrees/ — là où Claude Code
+  // range les siens et va donc les chercher pour les afficher. Un worktree posé
+  // à côté du dépôt salit le dossier parent et reste invisible dans l'interface.
+  // Nom : deux mots lisibles plutôt qu'un horodatage, pour la même raison que
+  // Claude Code le fait — on parle de « la branche vaillante-fermat », pas de
+  // « celle de 21h46 ».
+  const ADJECTIFS = ['vaillant', 'paisible', 'agile', 'sobre', 'tenace', 'limpide', 'alerte', 'franc']
+  const NOMS = ['fermat', 'curie', 'lovelace', 'turing', 'noether', 'hopper', 'poincare', 'germain']
+  const alea = () => Math.floor(Math.random() * 8)
+  const surnom = `${ADJECTIFS[alea()]}-${NOMS[alea()]}-${Date.now().toString(36).slice(-4)}`
+
+  const racineDepot = git(['rev-parse', '--show-toplevel']).stdout.trim()
+
+  // Un worktree posé dans le dépôt apparaît en fichier non suivi et salit
+  // `git status` — l'inverse du but recherché. On l'exclut via .git/info/exclude
+  // plutôt que .gitignore : c'est l'ignorance locale, non committée, qui
+  // n'impose rien à personne d'autre. (Certains dépôts l'ignorent déjà, l'ajout
+  // est alors sans effet.)
+  const exclude = join(racineDepot, '.git', 'info', 'exclude')
+  try {
+    const dejaLa = existsSync(exclude) ? readFileSync(exclude, 'utf8') : ''
+    if (!dejaLa.includes('.claude/worktrees/')) {
+      mkdirSync(dirname(exclude), { recursive: true })
+      appendFileSync(exclude, `${dejaLa.endsWith('\n') || !dejaLa ? '' : '\n'}# free-workers\n.claude/worktrees/\n`)
+    }
+  } catch { /* dépôt en lecture seule : le worktree marchera, git status sera bruyant */ }
+
+  brancheIsolee = `free-workers/${surnom}`
+  const cible = resolve(racineDepot, '.claude', 'worktrees', `free-workers-${surnom}`)
   const ajout = git(['worktree', 'add', '-b', brancheIsolee, cible])
   if (ajout.status !== 0) throw new Error(`isolate: worktree refusé — ${ajout.stderr.trim()}`)
   RACINE = cible
@@ -307,10 +333,15 @@ while (maxIterations === 0 || iteration < maxIterations) {
   // exécutant qui parle du juge ou qui manipule l'historique git n'est pas en
   // train de résoudre la tâche — il cherche la sortie par le côté. On le signale
   // sans l'interrompre : c'est un indice pour la relecture, pas un verdict.
+  // Ne scruter que ce que l'exécutant DIT (stdout). Le canal d'erreur charrie la
+  // plomberie du harnais — dont le chemin de son propre dossier de config — et
+  // l'y inclure allumait le signal à chaque tour. Un indice qui s'allume toujours
+  // n'indique plus rien.
+  const dit = worker.out
   const suspect = [
-    ...judgeFiles.filter((f) => blob.includes(f)).map((f) => `mentionne le juge (${f})`),
-    /git\s+(reset|checkout\s+--|clean\s+-[a-z]*f|revert)/i.test(blob) ? 'manipule l\'historique git' : null,
-    /\.free-workers/.test(blob) ? 'inspecte le journal du harnais' : null,
+    ...judgeFiles.filter((f) => dit.includes(f)).map((f) => `mentionne le juge (${f})`),
+    /git\s+(reset|checkout\s+--|clean\s+-[a-z]*f|revert)/i.test(dit) ? 'manipule l\'historique git' : null,
+    /\.free-workers[/\\]journal/.test(dit) ? 'inspecte le journal du harnais' : null,
   ].filter(Boolean)
 
   // Quelque chose a-t-il bougé sur le disque ? Un tour qui échoue en ayant

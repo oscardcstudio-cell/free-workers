@@ -78,9 +78,16 @@ de la semaine prochaine.
 
 ## L'isolation
 
-`"isolate": true` fait travailler la boucle dans un **worktree git jeté**, sur sa
-propre branche `free-workers/<horodatage>`. Votre arbre de travail n'est jamais
-touché, et une campagne qui déraille se supprime d'une commande.
+`"isolate": true` fait travailler la boucle dans un **worktree git jeté**, créé
+sous `.claude/worktrees/free-workers-<deux-mots>` — au même endroit que ceux de
+Claude Code, pour qu'ils vivent tous ensemble plutôt que d'encombrer le dossier
+parent. Votre arbre de travail n'est jamais touché, et une campagne qui déraille
+se supprime d'une commande :
+
+```bash
+git worktree remove --force .claude/worktrees/free-workers-<nom>
+git branch -D free-workers/<nom>
+```
 
 À la réussite, le travail est commité sur cette branche et le journal indique où
 le récupérer. **Aucune fusion automatique** : décider qu'un travail mérite
