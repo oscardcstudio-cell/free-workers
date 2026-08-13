@@ -46,6 +46,29 @@ npx free-workers .free-workers.json
 | `maxConsecutiveFailures` | 5 | au-delà : sortie code 2, décision humaine requise |
 | `proxy` | `http://127.0.0.1:8082` | endpoint Anthropic-compatible (fcc) |
 | `proxyKey` | `freecc` | clé du proxy |
+| `models` | opus, sonnet, haiku | échelle de repli — voir ci-dessous |
+
+## L'échelle de repli
+
+Le proxy mappe trois niveaux (`opus` / `sonnet` / `haiku`) vers trois modèles
+configurables. **Câblez-les sur trois fournisseurs différents** et ces niveaux
+deviennent une échelle de repli : la boucle descend d'un barreau — donc change de
+fournisseur — dès qu'elle se prend un refus de quota.
+
+```env
+MODEL_OPUS=nvidia_nim/nvidia/nemotron-3.5-lightning-30b-a3b
+MODEL_SONNET=open_router/cohere/north-mini-code:free
+MODEL_HAIKU=open_router/poolside/laguna-s-2.1:free
+```
+
+Nécessaire parce que le proxy ne bascule pas de lui-même : sur saturation il
+réessaie cinq fois sur place, en attente exponentielle, puis abandonne. Or la
+congestion vient rarement de vous — mesuré : un modèle populaire rendait 0 réponse
+sur 8 pendant qu'un modèle voisin, même compte, même clé, répondait en 0,6 s.
+
+Vérifié en forçant le premier barreau sur un modèle saturé : tour 1 refusé chez
+le premier fournisseur, bascule, tour 2 abouti chez le second. Changer de
+fournisseur ne casse pas la tâche — elle reprend son tour ailleurs.
 
 Journal en JSONL dans `.free-workers/journal.jsonl` : une ligne par tour, avec durée,
 verdict du juge et détection de quota tapé. C'est la seule chose que Claude relit.
