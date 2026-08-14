@@ -3,6 +3,41 @@
 Frictions rencontrées en usage réel. Une entrée = un manque constaté sur une campagne datée,
 pas une idée d'amélioration en l'air.
 
+## TRAITÉ (2026-08-14) — sonde de disponibilité absente avant la campagne
+
+Garantie réellement obtenue : `run.mjs` appelle une **sonde** (commande shell, exit 0 = au
+moins un modèle répond) AVANT le premier tour et avant même la création d'un worktree isolé.
+Par défaut c'est `src/probe.mjs` (réutilisée telle quelle, pas réécrite) invoquée avec un
+seul essai par modèle candidat. Échec : arrêt en **code 6**, journalisé (`stop: 'sonde de
+disponibilité'`), sortie de la sonde incluse — avant que le juge n'ait jamais tourné. Le champ
+`probe` du spec accepte n'importe quelle commande shell (même contrat que `judge`) ou `false`
+pour désactiver — utilisé par les tests existants (`seal`, `isolate`, `isolate-leak`), qui ne
+testent pas ce chemin et ne doivent pas dépendre du réseau ni de `~/.fcc/.env`. Vérifié par
+`node test/probe-gate.test.mjs` (sonde simulée localement, déterministe, aucun réseau) : sonde
+en échec → code 6 sans qu'aucun tour n'ait lieu ; sonde ok → le premier tour a bien lieu.
+
+Non couvert : la sonde teste des modèles candidats NVIDIA NIM en direct (le catalogue que
+`models.mjs` propose pour câbler `~/.fcc/.env`), pas nécessairement les modèles exacts
+configurés dans `models` du spec — elle mesure « le fournisseur répond-il en ce moment »,
+pas « ce barreau précis répond ». C'est la sonde qui existait déjà, pas une nouvelle.
+
+## TRAITÉ (2026-08-14) — terminaison des processus enfants Windows, cas de l'interruption
+
+Garantie réellement obtenue : un `Ctrl+C` (SIGINT/SIGTERM) reçu **par le harnais lui-même**
+pendant qu'un tour tourne tue maintenant l'exécutant avant de quitter (`taskkill /PID <pid>
+/T /F` sur Windows), au lieu de le laisser en orphelin consommer le quota gratuit après la fin
+du tour. Le chemin de kill par timeout (`timeoutSeconds` dépassé) existait déjà et couvrait
+déjà ce cas ; le trou réel était l'absence de gestionnaire SIGINT/SIGTERM — ajouté, avec le
+code de kill factorisé dans une seule fonction (`tuerArbre`) utilisée aux deux endroits.
+
+Non couvert, et non couvrable sans dépendance native : un **kill externe du harnais**
+lui-même (`taskkill /PID <pid-du-harnais> /F` sans `/T`, ou un crash du process) ne laisse
+aucune chance à du code JS de s'exécuter — ni SIGINT/SIGTERM ni `process.on('exit', …)`. Seul
+un vrai Ctrl+C dans un terminal (que Windows traduit en signal JS attrapable) est couvert.
+Pas de test automatisé pour ce point : simuler un vrai Ctrl+C terminal de façon fiable et
+multiplateforme dans un test headless n'est pas praticable sans dépendance nouvelle — vérifié
+par lecture de code et par le mécanisme de kill déjà éprouvé côté timeout (même fonction).
+
 ## TRAITÉ (2026-08-14) — `isolate: true` ne confine pas les écritures — l'arbre de travail EST touché
 
 Garantie réellement obtenue : **détection, pas confinement**. Un vrai bac à sable est hors
@@ -98,3 +133,15 @@ tour suivant sans savoir ce qui manquait.
 À faire : évaluer si passer la sortie du juge du tour précédent dans le prompt change le taux
 de réussite — en gardant l'invariant qui compte, à savoir que le verdict reste produit par le
 script et jamais par le modèle.
+
+## Améliorations captées en usage (drain 2026-08-14)
+- [x] [free-workers] termination processus enfants Windows robuste (bloc défaut durable) (capté 2026-08-13, projet claude) → traité 2026-08-14, voir §TRAITÉ « terminaison des processus enfants Windows »
+- [x] [free-workers] intégrer sonde modèles en health-check système pré-run (capté 2026-08-13, projet claude) → traité 2026-08-14, voir §TRAITÉ « sonde de disponibilité »
+- [ ] [free-workers] clarifier isolate=git only en README ; journal en repo principal pas worktree ; état survival sur échec exécutant (capté 2026-08-13, projet subvention_match)
+- [x] [free-workers] limites d'usage (spec JSON, juge shell manuel) sous-documentées. (capté 2026-08-14, projet claude) → traité 2026-08-14, README section « Le coût d'entrée » + exemple de juge minimal
+- [x] [free-workers] limites réelles (spec JSON, juge shell manuel) sous-documentées (capté 2026-08-14, projet claude) → doublon de la ligne précédente, même traitement
+- [x] [free-workers] README clarifié (détection hors périmètre, pas confinement faux). (capté 2026-08-14, projet claude) → déjà fait, commit 87719fa
+- [x] [free-workers] README annonçait isolation inexistante (documenté honnêtement après audit) (capté 2026-08-14, projet claude) → déjà fait, commit 87719fa
+
+## Améliorations captées en usage (drain 2026-08-14)
+- [ ] [free-workers] README inapplicable documenté honnêtement (capté 2026-08-14, projet claude)
