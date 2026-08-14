@@ -33,6 +33,7 @@ writeFileSync(join(depot, '.free-workers.json'), JSON.stringify({
   maxIterations: 1,
   timeoutSeconds: 20,
   proxy: 'http://127.0.0.1:1', // exécutant injoignable : seule l'isolation est testée
+  probe: false, // hors sujet ici — testé par probe-gate.test.mjs
 }))
 git(['add', '-A'])
 git(['commit', '-q', '-m', 'depart'])

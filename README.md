@@ -19,6 +19,45 @@ Il vérifie des effets — fichier écrit, test vert, ligne insérée — pas un
 l'exécutant. Raison dure : historique documenté de modèles qui racontent avoir appelé un
 outil sans l'avoir fait (« narration-only stop »).
 
+## Le coût d'entrée — ce que ça exige vraiment de vous
+
+Ce n'est pas un outil « décris ta tâche en français, c'est parti ». Deux choses sont à
+votre charge, écrites à la main avant tout lancement :
+
+1. **Un fichier `.free-workers.json`** — le spec. `prompt` et `judge` sont obligatoires,
+   voir le tableau plus bas pour le reste.
+2. **Un juge shell** — un script (Node, Python, un test runner, peu importe le langage)
+   qui **relit le disque** et se termine avec `exit 0` uniquement quand l'objectif est
+   atteint, n'importe quel autre code sinon. C'est le seul endroit du système qui décide
+   — jamais un modèle, jamais une déclaration de l'exécutant.
+
+Un juge minimal, complet, qui marche (vérifie qu'un fichier contient exactement le texte
+attendu) :
+
+```js
+// verifie.mjs — exit 0 = objectif atteint, tout le reste = pas encore.
+import { readFileSync } from 'node:fs'
+try {
+  const contenu = readFileSync('resultat.txt', 'utf8').trim()
+  process.exit(contenu === 'bonjour' ? 0 : 1)
+} catch {
+  process.exit(1) // fichier absent = pas encore atteint, pas une erreur à remonter
+}
+```
+
+```json
+{ "prompt": "Écris exactement le mot bonjour dans resultat.txt, avec Write.",
+  "judge": "node verifie.mjs",
+  "judgeFiles": ["verifie.mjs"],
+  "maxIterations": 10 }
+```
+
+Écrire ce juge est le vrai travail de préparation d'une campagne — plus que le prompt
+lui-même. Un juge trop permissif (qui accepte trop tôt) valide un résultat bancal ; un juge
+trop strict (qui ne relit pas ce qu'il faut) boucle jusqu'à l'escalade sur un travail déjà
+bon. Pas de raccourci : sans juge shell qui relit le disque, cet outil ne s'applique pas à
+votre tâche.
+
 ## Usage
 
 Dans le repo cible, un fichier `.free-workers.json` :
@@ -33,7 +72,7 @@ Dans le repo cible, un fichier `.free-workers.json` :
 ```
 
 ```bash
-npm install -g github:oscardcstudio-cell/free-workers#v0.4.0
+npm install -g github:oscardcstudio-cell/free-workers#v0.5.0
 cd /chemin/du/repo/cible
 free-workers                     # lit .free-workers.json du dossier courant
 ```
@@ -58,6 +97,7 @@ vos dossiers. Le repo cible ne contient que le spec et le juge.
 | `isolate` | `false` | travailler dans un worktree git jeté |
 | `maxIdleIterations` | 3 | tours sans rien changer sur disque avant d'abandonner |
 | `maxCallsPerHour` | 60 | plafond de tours par heure, fenêtre glissante |
+| `probe` | `node src/probe.mjs 1` | commande shell, **exit 0 = au moins un modèle répond** — voir §sonde préalable · `false` désactive |
 
 ## Le juge scellé
 
@@ -160,6 +200,17 @@ les barreaux partagent un quota s'effondre d'un bloc.
 Entretien automatique : la tâche Windows `ClaudeFreeWorkersModels` relance ça
 chaque lundi 9h et redémarre le proxy ([`scripts/refresh-models.cmd`](scripts/refresh-models.cmd)).
 
+## La sonde préalable, avant chaque campagne
+
+Avant tout, `run.mjs` appelle `src/probe.mjs` (un essai par modèle candidat) et refuse de
+lancer le premier tour si aucun ne répond avec un vrai appel d'outil — code de sortie 6,
+avant même la création d'un worktree isolé. Sans ça, un premier barreau mort (quota épuisé,
+clé invalide, fournisseur en panne) ne se découvrait qu'au bout de plusieurs tours perdus.
+
+C'est automatique, pas une étape séparée à retenir. `probe` dans le spec peut pointer vers
+une autre commande shell (même contrat que `judge` : exit 0 = disponible), ou vaut `false`
+pour désactiver la sonde — utile pour rejouer un spec de test sans dépendre du réseau.
+
 ## Sortir de la boucle
 
 | code | signification |
@@ -170,6 +221,7 @@ chaque lundi 9h et redémarre le proxy ([`scripts/refresh-models.cmd`](scripts/r
 | 3 | **sceau du juge rompu** — verdict non fiable, arrêt immédiat |
 | 4 | boucle stérile — plus rien ne bouge sur le disque |
 | 5 | **fuite de périmètre** (isolation seulement) — écriture détectée hors du worktree |
+| 6 | **sonde de disponibilité en échec** — aucun modèle ne répond, aucun tour n'a eu lieu |
 
 Le journal marque aussi `suspect` quand l'exécutant parle du juge, manipule
 l'historique git ou inspecte le journal du harnais. Ce n'est pas un verdict,

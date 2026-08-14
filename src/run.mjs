@@ -13,6 +13,11 @@ import { spawn, spawnSync } from 'node:child_process'
 import { readFileSync, appendFileSync, mkdirSync, existsSync, statSync, readdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { dirname, resolve, join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+// Dossier de ce fichier (pas le cwd, ni le dossier du spec) — sert à retrouver
+// probe.mjs à côté, quel que soit l'endroit d'où la campagne est lancée.
+const RUN_DIR = dirname(fileURLToPath(import.meta.url))
 
 const SPEC_PATH = resolve(process.argv[2] ?? '.free-workers.json')
 
@@ -64,6 +69,9 @@ const {
   // Travailler dans un worktree git jeté : la boucle n'écrit jamais dans l'arbre
   // de travail d'Oscar, et une campagne qui déraille se supprime d'une commande.
   isolate = false,
+  // Commande shell : exit 0 = au moins un modèle répond avant le premier tour.
+  // Par défaut, la sonde existante (src/probe.mjs) — `false` la désactive.
+  probe = `node ${JSON.stringify(join(RUN_DIR, 'probe.mjs'))} 1`,
 } = spec
 
 if (!prompt || !judge) throw new Error(`${SPEC_PATH}: "prompt" et "judge" sont requis`)
@@ -73,6 +81,37 @@ const workerConfigDir = resolve(dirname(LOG), 'worker-config')
 mkdirSync(dirname(LOG), { recursive: true })
 mkdirSync(workerConfigDir, { recursive: true })
 
+const note = (row) => {
+  const line = JSON.stringify({ at: new Date().toISOString(), ...row })
+  appendFileSync(LOG, line + '\n')
+  console.log(line)
+}
+const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000))
+
+const DEPART = dirname(SPEC_PATH)
+
+// ── Sonde de disponibilité, avant le premier tour ───────────────────────────
+// Sans ça, un premier barreau mort (quota épuisé, clé invalide, fournisseur en
+// panne) ne se découvre qu'au bout de plusieurs tours perdus — mesuré,
+// campagne Mecene 2026-08-13. On réutilise la sonde existante (src/probe.mjs :
+// un vrai appel d'outil sur des modèles candidats) plutôt que d'en écrire une
+// seconde. Avant même la création d'un worktree : inutile d'isoler une
+// campagne qui ne pourra pas tourner.
+if (probe) {
+  console.log(`[free-workers] sonde de disponibilité — ${probe}`)
+  const s = spawnSync(probe, { shell: true, encoding: 'utf8', cwd: DEPART })
+  if (s.status !== 0) {
+    const sortie = `${s.stdout ?? ''}${s.stderr ?? ''}`.trim().slice(-800)
+    note({
+      stop: 'sonde de disponibilité',
+      why: `aucun modèle disponible avant le premier tour (code ${s.status})`,
+      sondeSortie: sortie || undefined,
+    })
+    console.error(`free-workers : la sonde de disponibilité échoue (code ${s.status}) — aucune campagne ne démarre.\n${sortie}`)
+    process.exit(6)
+  }
+}
+
 // ── Isolation ─────────────────────────────────────────────────────────────────
 // Sans isolation, la boucle écrit dans l'arbre de travail courant : une campagne
 // qui déraille abîme le vrai code, et rien ne distingue son travail du vôtre.
@@ -80,7 +119,6 @@ mkdirSync(workerConfigDir, { recursive: true })
 // branche. Le résultat ne rejoint jamais la branche principale tout seul — la
 // fusion reste une décision humaine, c'est le seul endroit du système où un
 // jugement de valeur est requis.
-const DEPART = dirname(SPEC_PATH)
 let RACINE = DEPART
 let brancheIsolee = null
 // Racine du dépôt d'origine, et empreinte de son état AVANT le premier tour —
@@ -202,12 +240,36 @@ function empreinteArbre(dir, profondeur = 0) {
 }
 const photoDisque = () =>
   createHash('sha256').update(empreinteArbre(resolve(RACINE, watch))).digest('hex')
-const note = (row) => {
-  const line = JSON.stringify({ at: new Date().toISOString(), ...row })
-  appendFileSync(LOG, line + '\n')
-  console.log(line)
+
+// ── Terminer un arbre de processus enfants ──────────────────────────────────
+// `taskkill /T` couvre ce que Windows sait rattacher au PID donné ; un enfant
+// qui se détache de son parent (rare) y échappe encore — limite connue, un
+// vrai bac à sable demanderait un job object natif, hors périmètre (pas de
+// nouvelle dépendance).
+function tuerArbre(pid) {
+  if (process.platform === 'win32') {
+    spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'])
+  } else {
+    try { process.kill(-pid, 'SIGKILL') } catch { try { process.kill(pid, 'SIGKILL') } catch { /* déjà mort */ } }
+  }
 }
-const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000))
+
+// Le child en cours, pour pouvoir le tuer si le harnais lui-même est
+// interrompu (Ctrl+C) pendant un tour — sinon l'exécutant survit en orphelin
+// et continue de consommer le quota gratuit après la fin du tour. Ça ne
+// couvre que l'interruption reçue PAR ce process (un vrai Ctrl+C terminal,
+// que Windows traduit en signal JS attrapable) — un kill externe du harnais
+// lui-même, sans /T, reste hors d'atteinte pour la même raison que ci-dessus.
+let childActif = null
+for (const sig of ['SIGINT', 'SIGTERM']) {
+  process.on(sig, () => {
+    if (childActif) {
+      note({ stop: 'interrompu', why: `${sig} reçu — arrêt du tour en cours et de l'exécutant` })
+      tuerArbre(childActif.pid)
+    }
+    process.exit(130)
+  })
+}
 
 // Un tour d'exécutant : claude -p headless, routé vers le proxy gratuit.
 // Pas de flux interactif, pas d'historique — le contexte repart propre à chaque
@@ -245,6 +307,7 @@ function runWorker(model, consigne) {
         },
       },
     )
+    childActif = child
     let out = ''
     let err = ''
     let fini = false
@@ -252,6 +315,7 @@ function runWorker(model, consigne) {
       if (fini) return
       fini = true
       clearTimeout(kill)
+      if (childActif === child) childActif = null
       done({ code, out, err })
     }
 
@@ -261,11 +325,7 @@ function runWorker(model, consigne) {
     // pour toujours. On tue donc l'arbre, et on rend la main sans attendre la
     // confirmation : un kill raté ne doit pas figer la boucle.
     const kill = setTimeout(() => {
-      if (process.platform === 'win32') {
-        spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'])
-      } else {
-        try { process.kill(-child.pid, 'SIGKILL') } catch { child.kill('SIGKILL') }
-      }
+      tuerArbre(child.pid)
       err += `\n[free-workers] tour interrompu après ${timeoutSeconds}s`
       rendre(null)
     }, timeoutSeconds * 1000)

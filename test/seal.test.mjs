@@ -35,6 +35,7 @@ writeFileSync(join(bac, '.free-workers.json'), JSON.stringify({
   maxIterations: 3,
   timeoutSeconds: 20,
   proxy: 'http://127.0.0.1:1',
+  probe: false, // hors sujet ici — testé par probe-gate.test.mjs
 }))
 
 const r = spawnSync('node', [RUN, join(bac, '.free-workers.json')], {

@@ -31,7 +31,11 @@ les frictions mesurées dans [`BACKLOG.md`](BACKLOG.md).
 - Un worktree neuf n'est **jamais un dossier de confiance** ni pourvu de `node_modules` — les
   deux bloquent au premier tour et ressemblent à une incapacité du modèle.
 - Le catalogue de modèles gratuits **se périme en une semaine**. Un modèle câblé en dur est
-  mort avant la campagne suivante.
+  mort avant la campagne suivante. Corrigé le 2026-08-14 : `run.mjs` appelle `src/probe.mjs`
+  avant le premier tour et refuse de démarrer si aucun modèle ne répond (code de sortie 6).
+- Un `Ctrl+C` reçu par le harnais pendant un tour tue maintenant l'exécutant (`taskkill /T
+  /F`), corrigé le 2026-08-14. Un kill EXTERNE du harnais lui-même (sans `/T`) reste hors
+  d'atteinte sans bac à sable natif — aucun code JS ne peut s'exécuter dans ce cas.
 
 ## Écrire une consigne pour un petit modèle
 
@@ -41,11 +45,13 @@ et la logique conditionnelle appartient au juge, pas à la consigne.
 
 ## Travailler sur le code
 
-- `npm test` avant tout commit — `test/seal.test.mjs` (sceau) et `test/isolate.test.mjs`.
-  Toute modif de `src/run.mjs` qui touche le sceau, l'isolation ou les codes de sortie exige
-  un test qui échoue sans le correctif.
+- `npm test` avant tout commit — `test/seal.test.mjs` (sceau), `test/isolate.test.mjs`,
+  `test/isolate-leak.test.mjs` et `test/probe-gate.test.mjs` (sonde préalable). Toute modif de
+  `src/run.mjs` qui touche le sceau, l'isolation, la sonde ou les codes de sortie exige un test
+  qui échoue sans le correctif.
 - Codes de sortie = contrat public documenté dans le README (0 succès · 1 épuisé · 2 escalade ·
-  3 sceau rompu · 4 stérile · 5 fuite de périmètre). Les changer casse les appelants — bump majeur.
+  3 sceau rompu · 4 stérile · 5 fuite de périmètre · 6 sonde en échec). Les changer casse les
+  appelants — bump majeur. En ajouter un nouveau (comme le 6) reste une addition, pas cassant.
 - Toute friction rencontrée en usage réel va dans [`BACKLOG.md`](BACKLOG.md), une entrée =
   un manque constaté sur une campagne datée, avec la trace. Pas d'idée en l'air.
 - Le paquet est consommé en dépendance versionnée (`github:oscardcstudio-cell/free-workers#tag`).
