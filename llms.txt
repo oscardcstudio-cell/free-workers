@@ -1,0 +1,12 @@
+# free-workers — inventaire fichiers critiques
+
+TODO: lister les fichiers critiques du projet.
+
+## Fichiers critiques
+
+- CLAUDE.md   — règles projet et contexte
+- MEMORY.md   — décisions cumulées, gotchas, sessions
+
+## À compléter
+
+Lister ici les fichiers sources importants, leur rôle, et les règles clés.

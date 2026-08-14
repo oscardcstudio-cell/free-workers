@@ -1,0 +1,50 @@
+# CLAUDE.md — free-workers
+
+Boucle d'exécution autonome sur tokens gratuits, juge scripté. Ce fichier = règles pour
+travailler **sur** l'outil. Le mode d'emploi pour l'utiliser vit dans [`README.md`](README.md),
+les frictions mesurées dans [`BACKLOG.md`](BACKLOG.md).
+
+## Invariants (lire en premier, ne jamais négocier)
+
+- **Le CLI Claude orchestre, il n'exécute pas.** Il écrit le spec avant, lit le journal après.
+  Toute proposition qui le remet en exécutant est hors sujet — Oscar l'a énoncé neuf fois.
+- **Le juge n'est jamais un modèle.** C'est une commande shell dont l'exit code décide, et il
+  vérifie un effet sur disque, pas une déclaration. Raison : historique documenté de modèles
+  qui racontent avoir appelé un outil sans l'avoir fait.
+- **Le sceau du juge ne bouge pas.** Le juge vit dans un dossier que l'exécutant peut écrire :
+  son empreinte est prise au départ et revérifiée à chaque tour. Empreinte cassée = sortie 3,
+  arrêt immédiat, verdict non fiable. Ne jamais assouplir ce contrôle « pour débloquer ».
+- **Jamais déclarer l'abonnement Claude comme fournisseur** dans le proxy. Des comptes Teams
+  et Max ont été bannis pour ça.
+- **Aucune fusion automatique** du travail d'une campagne vers la branche principale. Décider
+  qu'un travail mérite d'entrer est un jugement humain.
+
+## Ce qui casse en vrai (mesuré, pas supposé)
+
+- `isolate: true` fixe le répertoire courant, **il ne confine pas les écritures** — un chemin
+  absolu en sort. La promesse « votre arbre n'est jamais touché » du README est fausse tant
+  que ce n'est pas gardé. Détail et transcript dans [`BACKLOG.md`](BACKLOG.md).
+- L'isolation est **git seulement**. Un exécutant qui a `DATABASE_URL` écrit en prod et le juge
+  ne le voit pas : il vérifie l'effet attendu, jamais l'absence d'effets non attendus.
+- Un worktree neuf n'est **jamais un dossier de confiance** ni pourvu de `node_modules` — les
+  deux bloquent au premier tour et ressemblent à une incapacité du modèle.
+- Le catalogue de modèles gratuits **se périme en une semaine**. Un modèle câblé en dur est
+  mort avant la campagne suivante.
+
+## Écrire une consigne pour un petit modèle
+
+**Une action, zéro condition.** Pas de « si ça existe », pas de « sinon ». Mesuré : une
+consigne à une seule branche conditionnelle → 5 tours, 0 fichier écrit. L'état vit sur disque
+et la logique conditionnelle appartient au juge, pas à la consigne.
+
+## Travailler sur le code
+
+- `npm test` avant tout commit — `test/seal.test.mjs` (sceau) et `test/isolate.test.mjs`.
+  Toute modif de `src/run.mjs` qui touche le sceau, l'isolation ou les codes de sortie exige
+  un test qui échoue sans le correctif.
+- Codes de sortie = contrat public documenté dans le README (0 succès · 1 épuisé · 2 escalade ·
+  3 sceau rompu · 4 stérile). Les changer casse les appelants — bump majeur.
+- Toute friction rencontrée en usage réel va dans [`BACKLOG.md`](BACKLOG.md), une entrée =
+  un manque constaté sur une campagne datée, avec la trace. Pas d'idée en l'air.
+- Le paquet est consommé en dépendance versionnée (`github:oscardcstudio-cell/free-workers#tag`).
+  Bump `package.json` + tag avant qu'un projet consommateur puisse voir un correctif.
