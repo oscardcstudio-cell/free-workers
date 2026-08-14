@@ -22,8 +22,10 @@ les frictions mesurées dans [`BACKLOG.md`](BACKLOG.md).
 ## Ce qui casse en vrai (mesuré, pas supposé)
 
 - `isolate: true` fixe le répertoire courant, **il ne confine pas les écritures** — un chemin
-  absolu en sort. La promesse « votre arbre n'est jamais touché » du README est fausse tant
-  que ce n'est pas gardé. Détail et transcript dans [`BACKLOG.md`](BACKLOG.md).
+  absolu en sort, et `--dangerously-skip-permissions` (nécessaire en headless) exclut tout
+  gardien côté Claude Code. Corrigé le 2026-08-14 : détection (pas confinement) — le dépôt
+  d'origine est comparé à son empreinte de départ avant chaque verdict, écart = arrêt code 5.
+  Détail et transcript dans [`BACKLOG.md`](BACKLOG.md).
 - L'isolation est **git seulement**. Un exécutant qui a `DATABASE_URL` écrit en prod et le juge
   ne le voit pas : il vérifie l'effet attendu, jamais l'absence d'effets non attendus.
 - Un worktree neuf n'est **jamais un dossier de confiance** ni pourvu de `node_modules` — les
@@ -43,7 +45,7 @@ et la logique conditionnelle appartient au juge, pas à la consigne.
   Toute modif de `src/run.mjs` qui touche le sceau, l'isolation ou les codes de sortie exige
   un test qui échoue sans le correctif.
 - Codes de sortie = contrat public documenté dans le README (0 succès · 1 épuisé · 2 escalade ·
-  3 sceau rompu · 4 stérile). Les changer casse les appelants — bump majeur.
+  3 sceau rompu · 4 stérile · 5 fuite de périmètre). Les changer casse les appelants — bump majeur.
 - Toute friction rencontrée en usage réel va dans [`BACKLOG.md`](BACKLOG.md), une entrée =
   un manque constaté sur une campagne datée, avec la trace. Pas d'idée en l'air.
 - Le paquet est consommé en dépendance versionnée (`github:oscardcstudio-cell/free-workers#tag`).

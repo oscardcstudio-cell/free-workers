@@ -33,7 +33,7 @@ Dans le repo cible, un fichier `.free-workers.json` :
 ```
 
 ```bash
-npm install -g github:oscardcstudio-cell/free-workers#v0.2.0
+npm install -g github:oscardcstudio-cell/free-workers#v0.4.0
 cd /chemin/du/repo/cible
 free-workers                     # lit .free-workers.json du dossier courant
 ```
@@ -81,8 +81,7 @@ de la semaine prochaine.
 `"isolate": true` fait travailler la boucle dans un **worktree git jeté**, créé
 sous `.claude/worktrees/free-workers-<deux-mots>` — au même endroit que ceux de
 Claude Code, pour qu'ils vivent tous ensemble plutôt que d'encombrer le dossier
-parent. Votre arbre de travail n'est jamais touché, et une campagne qui déraille
-se supprime d'une commande :
+parent. Une campagne qui déraille se supprime d'une commande :
 
 ```bash
 git worktree remove --force .claude/worktrees/free-workers-<nom>
@@ -95,6 +94,26 @@ d'entrer dans la branche principale est un jugement, et les jugements vous
 reviennent.
 
 Le juge doit être suivi par git pour exister dans le worktree.
+
+**Ce que l'isolation garantit vraiment — et ce qu'elle ne garantit pas.**
+`isolate` fixe le répertoire de travail de l'exécutant, il ne confine pas ses
+écritures : un chemin absolu en sort. Mesuré le 2026-08-13 (campagne Mecene) —
+un exécutant qui cherchait son propre fichier a fini par écrire dans le vrai
+dépôt, hors du worktree, sans que rien ne le signale. L'exécutant tourne avec
+`--dangerously-skip-permissions` (nécessaire en headless : sans lui le CLI
+attend une confirmation qui ne vient jamais), ce qui exclut tout gardien de
+permissions côté Claude Code — un vrai bac à sable demanderait un mécanisme au
+niveau de l'OS, hors périmètre de cet outil.
+
+Ce que la boucle fait à la place : à chaque tour, avant de lire le verdict du
+juge, elle compare l'état du dépôt d'origine (`git status --porcelain`) à
+l'empreinte prise juste après la création du worktree. Toute entrée nouvelle
+— fichier créé ou modifié hors du worktree — arrête la boucle en **code 5**
+avant le tour suivant, journalisée comme `fuite de périmètre`. C'est de la
+**détection après coup**, pas une garantie qu'aucune écriture parasite n'aura
+jamais lieu : le fichier fautif existe déjà sur disque quand la boucle s'arrête,
+à charge de le trier à la main. Et ça ne couvre que le dépôt git d'origine —
+voir la limite suivante pour tout le reste.
 
 ## L'échelle de repli
 
@@ -150,6 +169,7 @@ chaque lundi 9h et redémarre le proxy ([`scripts/refresh-models.cmd`](scripts/r
 | 2 | escalade — N tours sans satisfaire le juge, décision humaine requise |
 | 3 | **sceau du juge rompu** — verdict non fiable, arrêt immédiat |
 | 4 | boucle stérile — plus rien ne bouge sur le disque |
+| 5 | **fuite de périmètre** (isolation seulement) — écriture détectée hors du worktree |
 
 Le journal marque aussi `suspect` quand l'exécutant parle du juge, manipule
 l'historique git ou inspecte le journal du harnais. Ce n'est pas un verdict,

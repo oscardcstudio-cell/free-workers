@@ -83,6 +83,10 @@ mkdirSync(workerConfigDir, { recursive: true })
 const DEPART = dirname(SPEC_PATH)
 let RACINE = DEPART
 let brancheIsolee = null
+// Racine du dépôt d'origine, et empreinte de son état AVANT le premier tour —
+// sert au garde-fou de fuite de périmètre plus bas. `null` hors isolation.
+let racineDepot = null
+let empreinteDepotDepart = null
 
 if (isolate) {
   const git = (args, cwd = DEPART) =>
@@ -101,7 +105,7 @@ if (isolate) {
   const alea = () => Math.floor(Math.random() * 8)
   const surnom = `${ADJECTIFS[alea()]}-${NOMS[alea()]}-${Date.now().toString(36).slice(-4)}`
 
-  const racineDepot = git(['rev-parse', '--show-toplevel']).stdout.trim()
+  racineDepot = git(['rev-parse', '--show-toplevel']).stdout.trim()
 
   // Un worktree posé dans le dépôt apparaît en fichier non suivi et salit
   // `git status` — l'inverse du but recherché. On l'exclut via .git/info/exclude
@@ -123,6 +127,26 @@ if (isolate) {
   if (ajout.status !== 0) throw new Error(`isolate: worktree refusé — ${ajout.stderr.trim()}`)
   RACINE = cible
   console.log(`[free-workers] isolé dans ${cible} (branche ${brancheIsolee})`)
+
+  // Empreinte de départ : ce que `git status --porcelain` montre dans le dépôt
+  // AVANT tout tour. `isolate` fixe le répertoire courant, il ne confine rien —
+  // un chemin absolu écrit toujours dans le vrai dépôt (mesuré, campagne Mecene
+  // 2026-08-13). On ne peut pas empêcher ça sans bac à sable au niveau OS ; on le
+  // détecte donc en comparant cette empreinte à chaque tour. `.free-workers/` est
+  // ignoré : le journal y vit délibérément, hors du worktree, ce n'est pas une
+  // fuite.
+  empreinteDepotDepart = statutDepot()
+}
+
+// Ce que `git status --porcelain` montre dans le dépôt d'origine, filtré du
+// bruit attendu (journal, worktree lui-même). `null` hors isolation — jamais
+// appelé dans ce cas.
+function statutDepot() {
+  const r = spawnSync('git', ['status', '--porcelain'], { encoding: 'utf8', cwd: racineDepot })
+  return new Set(
+    (r.stdout ?? '').split('\n').map((l) => l.trim()).filter(Boolean)
+      .filter((l) => !l.includes('.free-workers') && !l.includes('.claude/worktrees')),
+  )
 }
 
 const sh = (cmd) => spawnSync(cmd, { shell: true, encoding: 'utf8', timeout: 120_000, cwd: RACINE })
@@ -318,6 +342,25 @@ while (maxIterations === 0 || iteration < maxIterations) {
       why: `${rupture} — verdict non fiable, arrêt immédiat`,
     })
     process.exit(3)
+  }
+
+  // Fuite de périmètre : `isolate` fixe le répertoire courant, il ne confine
+  // pas les écritures — un chemin absolu en sort (mesuré, campagne Mecene
+  // 2026-08-13). On ne peut pas le garantir sans bac à sable OS ; on le détecte
+  // donc en comparant l'état du dépôt d'origine à l'empreinte de départ. Toute
+  // entrée nouvelle = quelque chose a été écrit hors du worktree. On s'arrête
+  // plutôt que de continuer sur un confinement qu'on n'a plus.
+  if (isolate) {
+    const actuel = statutDepot()
+    const fuite = [...actuel].filter((l) => !empreinteDepotDepart.has(l))
+    if (fuite.length) {
+      note({
+        iteration,
+        stop: 'fuite de périmètre',
+        why: `écriture(s) détectée(s) hors du worktree, dans ${racineDepot} : ${fuite.join(' ; ')}`,
+      })
+      process.exit(5)
+    }
   }
 
   const verdict = sh(judge)

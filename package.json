@@ -1,6 +1,6 @@
 {
   "name": "free-workers",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Boucle d'exécution autonome sur tokens gratuits, avec juge scripté et scellé. Le CLI Claude orchestre, il n'exécute pas.",
   "type": "module",
   "bin": {
@@ -9,7 +9,7 @@
     "free-workers-probe": "src/probe.mjs"
   },
   "scripts": {
-    "test": "node test/seal.test.mjs && node test/isolate.test.mjs",
+    "test": "node test/seal.test.mjs && node test/isolate.test.mjs && node test/isolate-leak.test.mjs",
     "models": "node src/models.mjs",
     "probe": "node src/probe.mjs"
   },

@@ -3,7 +3,21 @@
 Frictions rencontrées en usage réel. Une entrée = un manque constaté sur une campagne datée,
 pas une idée d'amélioration en l'air.
 
-## `isolate: true` ne confine pas les écritures — l'arbre de travail EST touché
+## TRAITÉ (2026-08-14) — `isolate: true` ne confine pas les écritures — l'arbre de travail EST touché
+
+Garantie réellement obtenue : **détection, pas confinement**. Un vrai bac à sable est hors
+d'atteinte sans mécanisme OS — l'exécutant tourne avec `--dangerously-skip-permissions`
+(nécessaire en headless), qui exclut tout gardien de permissions côté Claude Code. À la
+place : `git status --porcelain` du dépôt d'origine est capturé juste après la création du
+worktree, revérifié avant chaque lecture de verdict. Écart avec l'empreinte de départ = tour
+arrêté en **code 5** (`fuite de périmètre`), journalisé, avant que la boucle ne continue
+aveuglément. Ça n'empêche pas l'écriture parasite — elle a déjà eu lieu quand la boucle
+s'arrête — mais ça empêche une campagne de tourner encore dix tours dessus sans que personne
+ne le voie. Couverture : dépôt git d'origine seulement (le `.free-workers/` du journal et le
+worktree lui-même sont filtrés du diff, ce sont des écritures attendues). Vérifié par
+`node test/isolate-leak.test.mjs`, qui simule la fuite via le juge (même technique que
+`seal.test.mjs` pour la falsification) sans dépendre du comportement d'un modèle réel.
+README corrigé pour ne plus promettre « l'arbre n'est jamais touché ».
 
 Le README promet « votre arbre de travail n'est jamais touché ». Mesuré faux le 2026-08-13,
 campagne Mecene : le worktree ne fait que fixer le répertoire courant, et un chemin absolu en
