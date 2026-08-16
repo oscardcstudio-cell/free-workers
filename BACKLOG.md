@@ -134,6 +134,32 @@ tour suivant sans savoir ce qui manquait.
 de réussite — en gardant l'invariant qui compte, à savoir que le verdict reste produit par le
 script et jamais par le modèle.
 
+## Le sélecteur n'optimise qu'un critère, et il n'est écrit nulle part
+
+`models.mjs` tranche par **appel réel avec outils**. C'est le bon critère pour ce que fait
+la boucle — raisonner puis appeler un outil — mais l'échelle qu'il écrit dans `~/.fcc/.env`
+est ensuite lue comme « les meilleurs modèles gratuits », sans mention de ce pour quoi ils
+ont été élus. Un projet qui vient y chercher un modèle de **classification** hérite d'un
+choix fait pour l'agentique sans le savoir.
+
+Mesuré le 2026-08-15 (projet subvention_match, tri de posts Reddit → JSON, 5 posts, **N=1
+par modèle** — signal, pas preuve) :
+
+| Modèle | Durée | Sortie | Tri |
+|---|---|---|---|
+| `nvidia/nemotron-3.5-lightning-30b-a3b` (barreau opus en service) | 6 s, 1500 tokens **saturés** | jamais de JSON — raisonne sans converger | rate 1 des 3 attendus |
+| `meta/llama-3.3-70b-instruct` | 44 s | JSON propre | correct |
+
+Le barreau haut de l'échelle est donc **inutilisable tel quel** sur une tâche de sortie
+structurée : c'est un modèle *reasoning*, il déroule et ne conclut pas. Rien dans l'outil ne
+le signale.
+
+À faire, par ordre de coût croissant : (1) une phrase dans le README, au point où `models.mjs`
+est présenté, disant quel critère il optimise — c'est 90 % du bénéfice ; (2) un second profil
+de sélection (`--profil classification`) qui tranche par « rend un JSON valide au premier
+essai » au lieu de l'appel outillé, et écrit une seconde échelle. Piste non testée qui peut
+changer le classement : `response_format: {type:"json_object"}` côté NIM.
+
 ## Améliorations captées en usage (drain 2026-08-14)
 - [x] [free-workers] termination processus enfants Windows robuste (bloc défaut durable) (capté 2026-08-13, projet claude) → traité 2026-08-14, voir §TRAITÉ « terminaison des processus enfants Windows »
 - [x] [free-workers] intégrer sonde modèles en health-check système pré-run (capté 2026-08-13, projet claude) → traité 2026-08-14, voir §TRAITÉ « sonde de disponibilité »

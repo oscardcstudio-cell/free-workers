@@ -194,6 +194,18 @@ avec outils**. Un catalogue dit ce qui existe, pas ce qui répond : le 13 août 
 a fallu écarter quatre modèles listés mais morts, dont un qui rendait 404 et un
 qui expirait à 120 s.
 
+> **Ce que l'échelle optimise, et ce qu'elle ne dit pas.** Le critère est
+> l'appel outillé, parce que c'est ce que fait la boucle : raisonner, puis
+> appeler un outil. L'échelle écrite dans `~/.fcc/.env` n'est donc **pas** « les
+> meilleurs modèles gratuits » dans l'absolu. Mesuré le 15 août : le barreau
+> haut en service (`nemotron-3.5-lightning-30b-a3b`) sature 1500 tokens de
+> raisonnement sans jamais émettre le JSON qu'on lui demande — excellent pour
+> outiller, inutilisable pour classer. Un autre projet qui vient piocher un
+> modèle ici pour de la **classification ou de l'extraction** hérite d'un choix
+> fait pour autre chose : qu'il contraigne côté API
+> (`response_format: {type:"json_object"}`) ou prenne un modèle non-*reasoning*.
+> Détail et piste d'un second profil : [`BACKLOG.md`](BACKLOG.md).
+
 Les barreaux sont attribués en alternance entre fournisseurs. Une échelle dont
 les barreaux partagent un quota s'effondre d'un bloc.
 

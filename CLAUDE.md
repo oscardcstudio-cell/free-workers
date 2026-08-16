@@ -43,6 +43,20 @@ les frictions mesurées dans [`BACKLOG.md`](BACKLOG.md).
 consigne à une seule branche conditionnelle → 5 tours, 0 fichier écrit. L'état vit sur disque
 et la logique conditionnelle appartient au juge, pas à la consigne.
 
+**Un modèle *reasoning* ne rend pas de sortie structurée parce qu'on la lui demande.** Mesuré
+le 2026-08-15 sur `nemotron-3.5-lightning-30b-a3b`, barreau haut de l'échelle en service :
+consigne « retourne UNIQUEMENT un JSON, pas d'explication », 1500 tokens saturés de
+raisonnement, jamais de JSON émis. Ces modèles sont élus par `models.mjs` sur leur capacité à
+**appeler un outil**, pas à conclure en texte contraint — voir [`BACKLOG.md`](BACKLOG.md)
+§« Le sélecteur n'optimise qu'un critère ». Sur une tâche de classification ou d'extraction :
+contraindre côté API (`response_format: {type:"json_object"}` chez NIM et les endpoints
+OpenAI-compatibles) plutôt que côté prompt, ou prendre un modèle non-*reasoning*.
+
+**Ne jamais conclure qu'un modèle échoue sur une sortie tronquée.** Même mesure, premier
+essai à `max_tokens: 200` : le modèle avait été coupé en plein raisonnement et l'extracteur a
+« trouvé » un JSON qui était le gabarit recopié depuis le prompt. Faux positif dans les deux
+sens. Vérifier `usage.completion_tokens` contre la limite demandée avant tout verdict.
+
 ## Travailler sur le code
 
 - `npm test` avant tout commit — `test/seal.test.mjs` (sceau), `test/isolate.test.mjs`,
