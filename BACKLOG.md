@@ -3,6 +3,19 @@
 Frictions rencontrées en usage réel. Une entrée = un manque constaté sur une campagne datée,
 pas une idée d'amélioration en l'air.
 
+## `maxConsecutiveFailures` (déf. 5) escalade à tort sur une campagne multi-items incrémentale [2026-08-17]
+
+Mesuré sur campagne subvention_match (extraction 188 pages, 1 item écrit/tour, judge exit 0
+seulement à 188/188) : escalade code 2 après exactement 5 tours, alors que 3 items venaient
+d'être écrits (`aBouge:true` à chaque tour). Cause : `consecutiveFailures` s'incrémente sur
+tout `judgeExit!==0` (`src/run.mjs:490`), sans regarder `aBouge` — sur ce genre de campagne le
+juge ne peut RENDRE 0 qu'au tout dernier tour, donc le compteur grimpe en continu et le défaut
+(5) déclenche systématiquement, peu importe le progrès réel. `maxIdleIterations` (déf. 3, lui
+regarde `aBouge`) est le vrai détecteur de blocage pour ce pattern. Contournement appliqué :
+`maxConsecutiveFailures` réglé égal à `maxIterations` pour toute campagne où le juge est
+« tout ou rien » sur N items. À faire : soit documenter la règle dans le README (§Champs), soit
+faire dépendre `consecutiveFailures` de `aBouge` plutôt que du seul verdict du juge.
+
 ## TRAITÉ (2026-08-14) — sonde de disponibilité absente avant la campagne
 
 Garantie réellement obtenue : `run.mjs` appelle une **sonde** (commande shell, exit 0 = au
