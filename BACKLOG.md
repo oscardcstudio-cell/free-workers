@@ -3,6 +3,22 @@
 Frictions rencontrées en usage réel. Une entrée = un manque constaté sur une campagne datée,
 pas une idée d'amélioration en l'air.
 
+## TRAITÉ (2026-08-17) — install globale cassée : symlink `npm link` mort
+
+Symptôme : `free-workers --version` échouait, le bin shim existait
+(`%APPDATA%\npm\free-workers`) mais semblait pointer nulle part. Root cause réelle (pas celle
+supposée au départ — ni antivirus, ni nvm, ni install jamais terminé) : `npm ls -g` montrait
+`free-workers@` sans version, et `node_modules\free-workers` était un **symlink `npm link`**
+vers `C:\dev\claude\packages\free-workers`, dossier qui n'existe plus (repo migré en
+dépendance GitHub versionnée, cf. règle anti-vendoring meta). Un `npm link` fait pendant le
+développement local n'a jamais été retiré au passage en distribution GitHub — l'install
+globale n'était donc jamais réellement `npm i -g github:...`, c'était un lien mort.
+Fix : `npm uninstall -g free-workers` puis `npm install -g
+github:oscardcstudio-cell/free-workers#v0.5.0`. Vérifié : `node_modules\free-workers` contient
+maintenant le vrai code (`src/`, `scripts/`, `package.json`), plus un symlink.
+Garde-fou à poser : avant tout `npm link` sur ce paquet en dev, penser à `npm unlink -g` en
+fin de session — sinon la prochaine install globale silencieusement inerte.
+
 ## TRAITÉ (2026-08-14) — sonde de disponibilité absente avant la campagne
 
 Garantie réellement obtenue : `run.mjs` appelle une **sonde** (commande shell, exit 0 = au
