@@ -63,13 +63,16 @@ const OUTIL = [{
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms))
 
-async function candidatsModelsDev(clefProvider) {
+// compteGratuit: certains fournisseurs (Groq, Gemini, Cerebras...) ne mettent
+// aucun modèle à 0$ — c'est le COMPTE qui est gratuit (quota quotidien/mensuel),
+// pas le modèle. Le filtre cost=0 les exclurait tous à tort.
+async function candidatsModelsDev(clefProvider, compteGratuit = false) {
   const res = await fetch('https://models.dev/api.json', { headers: { 'user-agent': UA } })
   if (!res.ok) throw new Error(`models.dev: HTTP ${res.status}`)
   const tout = await res.json()
   const modeles = Object.values(tout[clefProvider]?.models ?? {})
   return modeles
-    .filter((m) => m.tool_call && (m.cost?.input ?? 1) === 0)
+    .filter((m) => m.tool_call && (compteGratuit || (m.cost?.input ?? 1) === 0))
     .map((m) => ({
       id: m.id,
       sortie: m.release_date ?? '',
