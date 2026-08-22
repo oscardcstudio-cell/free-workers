@@ -40,6 +40,12 @@ const FOURNISSEURS = {
     endpoint: 'https://openrouter.ai/api/v1/chat/completions',
     apiKey: () => cle('OPENROUTER_API_KEY'),
   },
+  opencode: {                          // nom du fournisseur côté fcc, pas "opencode_zen"
+    catalogue: 'models.dev',           // pas d'API qui distingue le gratuit
+    endpoint: 'https://opencode.ai/zen/v1/chat/completions',
+    apiKey: () => cle('OPENCODE_API_KEY'),
+    clefModelsDev: 'opencode',
+  },
 }
 
 const OUTIL = [{
