@@ -46,6 +46,30 @@ const FOURNISSEURS = {
     apiKey: () => cle('OPENCODE_API_KEY'),
     clefModelsDev: 'opencode',
   },
+  // Les trois ci-dessous : compte gratuit (quota), pas modèle à 0$ — voir
+  // compteGratuit sur candidatsModelsDev. Noms de fournisseur vérifiés aux
+  // logs de démarrage fcc-server, pas devinés.
+  groq: {
+    catalogue: 'models.dev',
+    endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+    apiKey: () => cle('GROQ_API_KEY'),
+    clefModelsDev: 'groq',
+    compteGratuit: true,
+  },
+  gemini: {
+    catalogue: 'models.dev',
+    endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+    apiKey: () => cle('GEMINI_API_KEY'),
+    clefModelsDev: 'google',
+    compteGratuit: true,
+  },
+  cerebras: {
+    catalogue: 'models.dev',
+    endpoint: 'https://api.cerebras.ai/v1/chat/completions',
+    apiKey: () => cle('CEREBRAS_API_KEY'),
+    clefModelsDev: 'cerebras',
+    compteGratuit: true,
+  },
 }
 
 const OUTIL = [{
@@ -133,7 +157,7 @@ for (const [nom, f] of Object.entries(FOURNISSEURS)) {
   }
   const candidats = (f.catalogue === 'openrouter'
     ? await candidatsOpenRouter()
-    : await candidatsModelsDev(f.clefModelsDev)).sort(parPertinence)
+    : await candidatsModelsDev(f.clefModelsDev, f.compteGratuit)).sort(parPertinence)
 
   console.log(`\n${nom} — ${candidats.length} candidats gratuits avec outils, du plus récent au plus ancien`)
   const valides = []
@@ -147,7 +171,10 @@ for (const [nom, f] of Object.entries(FOURNISSEURS)) {
   if (valides.length) retenus[nom] = valides.sort((a, b) => a.ms - b.ms)
 }
 
-const fournisseursVivants = Object.keys(retenus)
+// Triés par vitesse du meilleur candidat, pas par ordre d'écriture du dict —
+// sinon un fournisseur ajouté en bas de FOURNISSEURS n'entre jamais dans
+// l'échelle même s'il répond mieux que les trois premiers.
+const fournisseursVivants = Object.keys(retenus).sort((a, b) => retenus[a][0].ms - retenus[b][0].ms)
 if (!fournisseursVivants.length) {
   console.log('\nAucun modèle ne répond. Ne pas lancer de campagne maintenant.')
   process.exit(1)
