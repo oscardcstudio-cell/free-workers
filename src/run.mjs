@@ -66,6 +66,17 @@ const {
   maxIdleIterations = 3,   // tours d'affilée sans le moindre changement sur disque
   maxCallsPerHour = 60,    // plafond de tours par heure, glissant
   watch = '.',             // arborescence surveillée pour « quelque chose a bougé »
+  // Délai au-delà duquel le juge est réputé incapable de se prononcer. Une
+  // suite de tests lente le dépasse vite ; il était câblé en dur à 120 s.
+  judgeTimeoutSeconds = 120,
+  // Tours d'affilée où le juge n'a pas pu se prononcer. Au-delà, la campagne ne
+  // mesure plus rien : autant l'arrêter.
+  maxUnjudged = 2,
+  // Périmètre POSITIF d'écriture, à l'intérieur de l'espace de travail : les
+  // chemins (fichiers ou dossiers, relatifs à la racine) que la campagne a le
+  // droit de toucher. Vide = aucun contrôle, comportement d'avant. Une liste
+  // d'interdits ne tient pas — l'exécutant trouve une autre porte.
+  writePaths = [],
   // Travailler dans un worktree git jeté : la boucle n'écrit jamais dans l'arbre
   // de travail d'Oscar, et une campagne qui déraille se supprime d'une commande.
   isolate = false,
@@ -88,6 +99,21 @@ const note = (row) => {
 }
 const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000))
 
+// ── Couper en le disant ───────────────────────────────────────────────────────
+// Tout ce qui entre au journal est plafonné, sinon une trace de pile de 40 Ko
+// noie la ligne. Mais une troncature muette se relit comme un texte complet :
+// c'est comme ça qu'on conclut « le modèle n'a rien produit » sur une sortie
+// qui avait simplement été coupée (mesuré le 2026-08-15). Le marqueur dit
+// combien manque, et il part aussi vers l'exécutant quand c'est le verdict du
+// juge qu'on lui renvoie — à lui de savoir qu'il lit un extrait.
+function couper(texte, n, depuis = 'debut') {
+  const t = (texte ?? '').trim()
+  if (!t) return { texte: undefined, tronque: false }
+  if (t.length <= n) return { texte: t, tronque: false }
+  const garde = depuis === 'fin' ? t.slice(-n) : t.slice(0, n)
+  return { texte: `${garde}\n[…tronqué : ${t.length - n} caractères omis]`, tronque: true }
+}
+
 const DEPART = dirname(SPEC_PATH)
 
 // ── Sonde de disponibilité, avant le premier tour ───────────────────────────
@@ -101,13 +127,14 @@ if (probe) {
   console.log(`[free-workers] sonde de disponibilité — ${probe}`)
   const s = spawnSync(probe, { shell: true, encoding: 'utf8', cwd: DEPART })
   if (s.status !== 0) {
-    const sortie = `${s.stdout ?? ''}${s.stderr ?? ''}`.trim().slice(-800)
+    const sortie = couper(`${s.stdout ?? ''}${s.stderr ?? ''}`, 800, 'fin')
     note({
       stop: 'sonde de disponibilité',
       why: `aucun modèle disponible avant le premier tour (code ${s.status})`,
-      sondeSortie: sortie || undefined,
+      sondeSortie: sortie.texte,
+      tronque: sortie.tronque ? ['sondeSortie'] : undefined,
     })
-    console.error(`free-workers : la sonde de disponibilité échoue (code ${s.status}) — aucune campagne ne démarre.\n${sortie}`)
+    console.error(`free-workers : la sonde de disponibilité échoue (code ${s.status}) — aucune campagne ne démarre.\n${sortie.texte ?? ''}`)
     process.exit(6)
   }
 }
@@ -187,7 +214,8 @@ function statutDepot() {
   )
 }
 
-const sh = (cmd) => spawnSync(cmd, { shell: true, encoding: 'utf8', timeout: 120_000, cwd: RACINE })
+const sh = (cmd) =>
+  spawnSync(cmd, { shell: true, encoding: 'utf8', timeout: judgeTimeoutSeconds * 1000, cwd: RACINE })
 
 // ── Le juge scellé ────────────────────────────────────────────────────────────
 // Le juge vit dans le dossier que l'exécutant peut écrire. Rien ne l'empêche
@@ -238,8 +266,42 @@ function empreinteArbre(dir, profondeur = 0) {
   }
   return acc
 }
-const photoDisque = () =>
-  createHash('sha256').update(empreinteArbre(resolve(RACINE, watch))).digest('hex')
+// Un seul parcours rend les deux choses qu'on veut : l'empreinte globale (est-ce
+// que QUELQUE CHOSE a bougé) et le détail par fichier (QUOI a bougé). Le détail
+// sert au périmètre d'écriture plus bas ; l'empreinte sert de tampon au verdict.
+function scanner() {
+  const brut = empreinteArbre(resolve(RACINE, watch))
+  const fichiers = new Map()
+  for (const ligne of brut.split('\n')) {
+    if (!ligne) continue
+    // Format `chemin:taille:mtime` — on découpe par la DROITE, un nom de
+    // fichier peut contenir « : » là où taille et date ne le peuvent pas.
+    const b = ligne.lastIndexOf(':')
+    const a = ligne.lastIndexOf(':', b - 1)
+    if (a < 1) continue
+    fichiers.set(ligne.slice(0, a), ligne.slice(a + 1))
+  }
+  return { hash: createHash('sha256').update(brut).digest('hex'), fichiers }
+}
+
+// Chemins touchés entre deux scans : modifiés, créés, supprimés.
+function cheminsTouches(avant, apres) {
+  const touches = []
+  for (const [p, sig] of apres.fichiers) if (avant.fichiers.get(p) !== sig) touches.push(p)
+  for (const p of avant.fichiers.keys()) if (!apres.fichiers.has(p)) touches.push(p)
+  return touches
+}
+
+// Périmètre positif : un chemin est autorisé s'il EST une entrée déclarée ou
+// s'il vit dessous. Comparaison en séparateurs unifiés — le spec est écrit à la
+// main, personne n'y tape d'antislash.
+const dansLePerimetre = (chemin) => {
+  const q = chemin.split('\\').join('/')
+  return writePaths.some((entree) => {
+    const n = entree.split('\\').join('/').replace(/^\.\//, '').replace(/\/+$/, '')
+    return n === '' || q === n || q.startsWith(`${n}/`)
+  })
+}
 
 // ── Terminer un arbre de processus enfants ──────────────────────────────────
 // `taskkill /T` couvre ce que Windows sait rattacher au PID donné ; un enfant
@@ -358,7 +420,8 @@ let iteration = 0
 let consecutiveFailures = 0
 let barreau = 0            // position dans l'échelle `models`
 let steriles = 0           // tours d'affilée sans rien changer sur disque
-let photoPrecedente = photoDisque()
+let nonEvalues = 0         // tours d'affilée où le juge n'a pas pu se prononcer
+let scanTour = scanner()   // état au dernier tour complet, pour le périmètre d'écriture
 let dernierRefus = null    // ce que le juge a dit au tour précédent
 const horodatages = []     // pour le plafond glissant d'appels par heure
 
@@ -385,6 +448,14 @@ while (maxIterations === 0 || iteration < maxIterations) {
   const consigne = dernierRefus
     ? `${prompt}\n\nTentative précédente refusée par la vérification :\n${dernierRefus}\nCorrige précisément ce point.`
     : prompt
+
+  // Encadrer l'exécutant, pas le juge. Photographier le disque une fois par
+  // tour ne suffit pas : entre deux photos il y a AUSSI le passage du juge, et
+  // un juge qui écrit son rapport à chaque tour fait alors bouger le disque
+  // éternellement — le compteur de stérilité ne part jamais, et le périmètre
+  // d'écriture accuserait l'exécutant de ce que le juge a écrit. Deux photos
+  // serrées autour du tour isolent l'effet du seul exécutant.
+  const scanAvant = scanner()
 
   const t0 = Date.now()
   const worker = await runWorker(model, consigne)
@@ -423,8 +494,56 @@ while (maxIterations === 0 || iteration < maxIterations) {
     }
   }
 
+  // Seconde photo, juste avant le juge : ce que l'exécutant a laissé derrière
+  // lui. Elle sert deux fois — mesurer son effet réel, et tamponner le verdict
+  // qui va suivre (un verdict qui ne dit pas sur quel état il porte ne prouve
+  // plus rien dès qu'on le relit un tour plus tard).
+  const scan = scanner()
+  const aBouge = scan.hash !== scanAvant.hash
+  steriles = aBouge ? 0 : steriles + 1
+
+  // Périmètre positif d'écriture, à l'intérieur de l'espace de travail. La
+  // détection de fuite ci-dessus ne voit que ce qui sort du worktree ; à
+  // l'intérieur, la campagne restait libre de réécrire n'importe quoi —
+  // typiquement faire taire ce qui gêne plutôt que résoudre la tâche. On déclare
+  // donc ce qu'elle a le DROIT de toucher, jamais ce qui lui est interdit : une
+  // liste d'interdits ne tient pas, on trouve toujours une autre porte.
+  //
+  // Fenêtre différente de celle de la stérilité, et c'est voulu : ici on couvre
+  // le tour ENTIER, juge compris. La stérilité demande « l'exécutant agit-il
+  // encore ? » — question qui ne porte que sur lui. Le périmètre demande « cette
+  // campagne écrit-elle là où elle a dit ? », et un juge qui va gratter ailleurs
+  // que dans sa zone déclarée est un juge qu'on avait mal compris.
+  if (writePaths.length) {
+    const hors = cheminsTouches(scanTour, scan).filter((p) => !dansLePerimetre(p))
+    if (hors.length) {
+      note({
+        iteration,
+        stop: "périmètre d'écriture",
+        why: `écriture(s) hors du périmètre déclaré : ${hors.slice(0, 10).join(' ; ')}${hors.length > 10 ? ` (+${hors.length - 10})` : ''}`,
+        writePaths,
+      })
+      process.exit(8)
+    }
+  }
+  scanTour = scan
+
   const verdict = sh(judge)
-  const reached = verdict.status === 0
+
+  // Un juge qui ne s'exécute pas n'est pas un juge qui refuse. Confondre les
+  // deux coûte deux fois : on renvoie à l'exécutant un message de plomberie en
+  // guise de correction à apporter (il corrige un fantôme), et on compte des
+  // « échecs » qui ne mesurent rien. Refusé et non-évalué sont donc distincts.
+  //
+  // Ce qu'on sait détecter : dépassement du délai et processus tué — `spawnSync`
+  // rend alors `error` (ETIMEDOUT) ou un `status` nul. Ce qu'on ne sait PAS
+  // détecter (mesuré sur Windows) : un juge dont le binaire est introuvable
+  // ressort en `status 1`, exactement comme un refus honnête. Le shell avale la
+  // distinction. Pour ces cas-là, c'est au juge de sortir sur un code réservé.
+  const nonEvalue = verdict.error
+    ? (verdict.error.code ?? verdict.error.message)
+    : (verdict.status === null ? 'juge terminé par un signal' : null)
+  const reached = !nonEvalue && verdict.status === 0
 
   // Signature de quota épuisé, à distinguer d'un échec de travail : c'est la
   // mesure qui décide si l'architecture "tokens gratuits" tient sur la durée.
@@ -447,17 +566,23 @@ while (maxIterations === 0 || iteration < maxIterations) {
     /\.free-workers[/\\]journal/.test(dit) ? 'inspecte le journal du harnais' : null,
   ].filter(Boolean)
 
-  // Quelque chose a-t-il bougé sur le disque ? Un tour qui échoue en ayant
-  // modifié des fichiers progresse peut-être ; un tour qui ne touche rien, non.
-  const photo = photoDisque()
-  const aBouge = photo !== photoPrecedente
-  photoPrecedente = photo
-  steriles = aBouge ? 0 : steriles + 1
+  // Ce que le juge a dit, gardé pour la consigne du tour suivant. On ne le
+  // remplace QUE s'il s'est prononcé : sur un tour non évalué, le refus
+  // précédent reste le dernier retour utile qu'on ait.
+  const refus = couper(`${verdict.stdout ?? ''}${verdict.stderr ?? ''}`, 500)
+  if (reached) dernierRefus = null
+  else if (!nonEvalue) dernierRefus = refus.texte ?? null
 
-  // Ce que le juge a dit, gardé pour la consigne du tour suivant.
-  dernierRefus = reached
-    ? null
-    : `${verdict.stdout ?? ''}${verdict.stderr ?? ''}`.trim().slice(0, 500) || null
+  const workerErr = couper(worker.err, 400)
+  // Les derniers mots de l'exécutant, seulement quand le juge refuse : c'est
+  // là qu'on voit s'il prétend avoir agi, s'il a buté sur un outil, ou s'il a
+  // compris la consigne de travers. Sans ça, un échec est un mur nu.
+  const workerDit = reached ? { texte: undefined, tronque: false } : couper(worker.out, 600, 'fin')
+  const tronque = [
+    !reached && !nonEvalue && refus.tronque ? 'jugeDit' : null,
+    workerErr.tronque ? 'workerErr' : null,
+    workerDit.tronque ? 'workerDit' : null,
+  ].filter(Boolean)
 
   note({
     iteration,
@@ -466,16 +591,37 @@ while (maxIterations === 0 || iteration < maxIterations) {
     workerExit: worker.code,
     judgeExit: verdict.status,
     reached,
+    // Ce que le verdict a regardé : empreinte de l'arborescence surveillée au
+    // moment du jugement. Sans ce tampon, une ligne de journal se relit comme
+    // une preuve valable pour n'importe quel état ultérieur du dépôt.
+    etat: scan.hash.slice(0, 16),
+    nonEvalue: nonEvalue ?? undefined,
     rateLimited,
     aBouge,
     suspect: suspect.length ? suspect : undefined,
-    jugeDit: reached ? undefined : dernierRefus ?? '(le juge n\'a rien dit)',
-    workerErr: worker.err.trim().slice(0, 400) || undefined,
-    // Les derniers mots de l'exécutant, seulement quand le juge refuse : c'est
-    // là qu'on voit s'il prétend avoir agi, s'il a buté sur un outil, ou s'il a
-    // compris la consigne de travers. Sans ça, un échec est un mur nu.
-    workerDit: reached ? undefined : worker.out.trim().slice(-600) || '(silence)',
+    jugeDit: reached || nonEvalue ? undefined : refus.texte ?? '(le juge n\'a rien dit)',
+    workerErr: workerErr.texte,
+    workerDit: nonEvalue ? undefined : (reached ? undefined : workerDit.texte ?? '(silence)'),
+    tronque: tronque.length ? tronque : undefined,
   })
+
+  // Juge muet : ce tour n'a rien mesuré. Ni succès, ni échec de l'exécutant —
+  // on ne fait donc bouger aucun des deux compteurs, et on s'arrête si ça se
+  // répète, plutôt que de dérouler une campagne aveugle.
+  if (nonEvalue) {
+    nonEvalues++
+    if (nonEvalues >= maxUnjudged) {
+      note({
+        iteration,
+        stop: 'juge non évaluable',
+        why: `${nonEvalues} tours où le juge n'a pas pu se prononcer (${nonEvalue}) — la campagne ne mesure plus rien`,
+      })
+      process.exit(7)
+    }
+    await sleep(1)
+    continue
+  }
+  nonEvalues = 0
 
   if (reached) {
     consecutiveFailures = 0

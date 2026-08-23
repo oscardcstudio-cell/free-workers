@@ -198,3 +198,43 @@ Contexte : juge CLV scellé (`Auto_Polymarket/scripts/clv_judge.mjs`), spec `iso
 - [ ] **Le garde anti-stérilité est neutralisé dès que le juge écrit un fichier.** Mon juge tient un journal de campagne (il l'écrit lui-même, pour que l'exécutant ne puisse pas s'attribuer un verdict). Effet de bord : `aBouge` vaut `true` à chaque tour même quand l'exécutant n'a rien produit, donc `maxIdleIterations` ne se déclenche jamais. Deux tours sur trois ont jugé un candidat que personne n'avait modifié, sans que la boucle s'en aperçoive. **Piste** : calculer l'empreinte de stérilité **avant** de lancer le juge, ou exclure les `judgeFiles` et les fichiers écrits par la commande de juge du calcul.
 
 - [x] **Ce qui a bien marché** : la bascule d'échelle sur quota (`claude-opus-5 → claude-sonnet-4-5 → claude-3-5-haiku`, motif `quota tapé`) a fonctionné exactement comme annoncé, sans intervention. Et le barreau bas (NVIDIA NIM) a produit une vraie règle en ~4,5 min là où les deux barreaux hauts n'avaient rien pu envoyer. Qualité de la règle : un seuil déplacé de 0.40 à 0.30, alors que le brief disait explicitement que les seuils de prix ne survivent pas hors échantillon — jugée, refusée sur les trois portes (couverture 23,8 % sous le plancher, gain −0.0136, p 0.726).
+
+## Le juge vérifie l'effet attendu, jamais l'absence d'effets non attendus (partiellement traité)
+
+Constaté en relisant le harnais le 2026-08-23, en transposant le relecteur de skills de
+`bytedance/deer-flow` (`skills/public/skill-reviewer` + `contracts/skill_review/*.schema.json`,
+MIT). Quatre manques comblés dans la même session, un cinquième reste ouvert.
+
+**Comblé** — `writePaths` : périmètre positif d'écriture sur le disque surveillé, sortie code 8.
+Reprend `forbidden_tool_actions` de leurs cas de test, retourné en positif — leur liste est une
+liste d'interdits, et l'incident Mecene du 2026-08-14 a montré qu'un agent contourne une liste
+d'interdits, pas un périmètre positif.
+
+**Comblé** — refusé ≠ non-évalué (champ `nonEvalue`, code 7, `judgeTimeoutSeconds` réglable).
+Reprend leur séparation `readiness` / `assurance` : « c'est bon » et « c'est prouvé à quel
+point » ne se mélangent jamais, et on ne revendique jamais un niveau de preuve supérieur à ce
+que la preuve établit.
+
+**Comblé** — tampon `etat` sur chaque verdict (empreinte de l'arborescence au moment du
+jugement). Reprend leur règle de liaison au `package_digest` : une preuve rattachée à un autre
+digest ne prouve rien.
+
+**Comblé** — toute troncature est annoncée (`[…tronqué : N caractères omis]` + champ `tronque`).
+Reprend leur champ `truncated` obligatoire dans le snapshot. Réponse directe à la mesure du
+2026-08-15 (verdict rendu sur une sortie coupée à 200 tokens).
+
+**Corrigé au passage** — la photo du disque était prise une fois par tour, APRÈS le juge : un
+juge qui écrit son rapport à chaque passage faisait bouger le disque éternellement, le compteur
+de stérilité ne partait donc jamais. Deux photos serrées encadrent maintenant le seul exécutant.
+
+**Reste ouvert** — le périmètre ne couvre que le disque surveillé. Un exécutant qui a
+`DATABASE_URL`, une clé d'API ou un accès réseau produit des effets qu'aucune photo
+d'arborescence ne voit. Rien de gratuit ici : il faudrait un bac à sable au niveau OS, ou
+retirer les variables d'environnement sensibles de l'exécutant — piste la moins chère, non
+explorée : `runWorker` lui passe aujourd'hui `process.env` en entier.
+
+**Non repris de deer-flow, volontairement** : leur `skill-creator` est la skill Anthropic
+recopiée telle quelle, leur `find-skills` un wrapper `npx skills`, et leur `bootstrap` fait
+réécrire à l'agent son propre `SOUL.md` depuis le chat — l'inverse d'une règle écrite par un
+humain. Le reste du dépôt (harnais superagent, 80 k étoiles héritées de la 1.x, réécriture
+totale en juin 2026) ne s'applique pas ici : il n'a pas de juge scripté.

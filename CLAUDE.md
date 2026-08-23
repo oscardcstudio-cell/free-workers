@@ -27,7 +27,23 @@ les frictions mesurées dans [`BACKLOG.md`](BACKLOG.md).
   d'origine est comparé à son empreinte de départ avant chaque verdict, écart = arrêt code 5.
   Détail et transcript dans [`BACKLOG.md`](BACKLOG.md).
 - L'isolation est **git seulement**. Un exécutant qui a `DATABASE_URL` écrit en prod et le juge
-  ne le voit pas : il vérifie l'effet attendu, jamais l'absence d'effets non attendus.
+  ne le voit pas : il vérifie l'effet attendu, jamais l'absence d'effets non attendus. Réponse
+  partielle depuis le 2026-08-23 : `writePaths` déclare le périmètre **positif** d'écriture sur
+  disque (sortie code 8). Ça ne couvre que le disque surveillé — un effet réseau ou base reste
+  invisible. Une liste d'interdits ne remplacera jamais le périmètre positif : l'exécutant
+  trouve une autre porte, c'est mesuré (incident Mecene 2026-08-14).
+- **Refusé n'est pas non-évalué.** Un juge qui dépasse son délai ou se fait tuer ne rend pas de
+  verdict : le lire comme un échec compte une faute que l'exécutant n'a pas commise et lui
+  renvoie un message de plomberie comme correction à apporter. Séparé le 2026-08-23 (champ
+  `nonEvalue`, sortie code 7). Limite mesurée : sous `shell: true`, un juge dont le binaire est
+  introuvable ressort en `status 1` — indistinguable d'un refus honnête, le shell avale la
+  distinction. Ne pas prétendre le détecter.
+- **Un verdict sans tampon ne prouve rien.** Chaque tour porte `etat`, l'empreinte de
+  l'arborescence au moment du jugement — sinon une ligne de journal se relit comme valable pour
+  n'importe quel état ultérieur. Même raison que le sceau du juge, appliquée au verdict.
+- **Toute coupe est annoncée** (`[…tronqué : N caractères omis]` + champ `tronque`). Une
+  troncature muette se relit comme un texte complet : c'est comme ça qu'on a conclu « le modèle
+  n'a rien produit » sur une sortie coupée, le 2026-08-15.
 - Un worktree neuf n'est **jamais un dossier de confiance** ni pourvu de `node_modules` — les
   deux bloquent au premier tour et ressemblent à une incapacité du modèle.
 - Le catalogue de modèles gratuits **se périme en une semaine**. Un modèle câblé en dur est
@@ -60,12 +76,19 @@ sens. Vérifier `usage.completion_tokens` contre la limite demandée avant tout 
 ## Travailler sur le code
 
 - `npm test` avant tout commit — `test/seal.test.mjs` (sceau), `test/isolate.test.mjs`,
-  `test/isolate-leak.test.mjs` et `test/probe-gate.test.mjs` (sonde préalable). Toute modif de
+  `test/isolate-leak.test.mjs`, `test/probe-gate.test.mjs` (sonde préalable),
+  `test/unjudged.test.mjs` (juge non évaluable), `test/write-perimeter.test.mjs` (périmètre
+  d'écriture) et `test/verdict-stamp.test.mjs` (stérilité, tampon, troncature). Toute modif de
   `src/run.mjs` qui touche le sceau, l'isolation, la sonde ou les codes de sortie exige un test
-  qui échoue sans le correctif.
+  qui échoue sans le correctif — vérifier ce point en stashant le correctif, pas en le supposant.
 - Codes de sortie = contrat public documenté dans le README (0 succès · 1 épuisé · 2 escalade ·
-  3 sceau rompu · 4 stérile · 5 fuite de périmètre · 6 sonde en échec). Les changer casse les
-  appelants — bump majeur. En ajouter un nouveau (comme le 6) reste une addition, pas cassant.
+  3 sceau rompu · 4 stérile · 5 fuite de périmètre · 6 sonde en échec · 7 juge non évaluable ·
+  8 périmètre d'écriture). Les changer casse les appelants — bump majeur. En ajouter un nouveau
+  reste une addition, pas cassant.
+- **Un faux exécutant ne se simule pas par un `claude` bidon en tête de PATH sur Windows** : un
+  shim `.cmd` marche en `spawnSync` mais pend indéfiniment avec `spawn` async (mesuré le
+  2026-08-23). Les tests simulent l'écriture fautive via le **juge**, qui est une vraie commande
+  shell — c'est ce que font `isolate-leak` et `write-perimeter`.
 - Toute friction rencontrée en usage réel va dans [`BACKLOG.md`](BACKLOG.md), une entrée =
   un manque constaté sur une campagne datée, avec la trace. Pas d'idée en l'air.
 - Le paquet est consommé en dépendance versionnée (`github:oscardcstudio-cell/free-workers#tag`).

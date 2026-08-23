@@ -97,6 +97,9 @@ vos dossiers. Le repo cible ne contient que le spec et le juge.
 | `isolate` | `false` | travailler dans un worktree git jeté |
 | `maxIdleIterations` | 3 | tours sans rien changer sur disque avant d'abandonner |
 | `maxCallsPerHour` | 60 | plafond de tours par heure, fenêtre glissante |
+| `writePaths` | `[]` | périmètre **positif** d'écriture — vide = aucun contrôle, voir ci-dessous |
+| `judgeTimeoutSeconds` | 120 | au-delà, le juge est réputé incapable de se prononcer |
+| `maxUnjudged` | 2 | tours d'affilée sans verdict avant d'arrêter — voir ci-dessous |
 | `probe` | `node src/probe.mjs 1` | commande shell, **exit 0 = au moins un modèle répond** — voir §sonde préalable · `false` désactive |
 
 ## Le juge scellé
@@ -234,11 +237,60 @@ pour désactiver la sonde — utile pour rejouer un spec de test sans dépendre 
 | 4 | boucle stérile — plus rien ne bouge sur le disque |
 | 5 | **fuite de périmètre** (isolation seulement) — écriture détectée hors du worktree |
 | 6 | **sonde de disponibilité en échec** — aucun modèle ne répond, aucun tour n'a eu lieu |
+| 7 | **juge non évaluable** — N tours où le juge n'a pas pu rendre de verdict |
+| 8 | **périmètre d'écriture** — écriture hors de `writePaths`, dans l'espace de travail |
 
 Le journal marque aussi `suspect` quand l'exécutant parle du juge, manipule
 l'historique git ou inspecte le journal du harnais. Ce n'est pas un verdict,
 c'est un indice pour la relecture : le sceau attrape une falsification réussie,
 ceci repère les tentatives.
+
+## Périmètre d'écriture (`writePaths`)
+
+`isolate` empêche d'abîmer votre arbre de travail, et la détection de fuite
+attrape ce qui sort du worktree. À l'intérieur, la campagne reste libre de
+réécrire n'importe quoi — y compris ce qui la gêne, plutôt que de résoudre la
+tâche. `writePaths` déclare ce qu'elle a le **droit** de toucher :
+
+```json
+{ "writePaths": ["src/facturation", "test/facturation.test.mjs"] }
+```
+
+Chemins relatifs à la racine de travail, fichiers ou dossiers. Toute écriture
+ailleurs arrête la campagne en code 8, en citant le fichier fautif. Vide = aucun
+contrôle (comportement par défaut).
+
+Le contrôle porte sur le tour entier, **juge compris** : un juge qui écrit son
+rapport doit déclarer l'endroit où il l'écrit. Une liste d'interdits ne tiendrait
+pas — on trouve toujours une autre porte ; c'est le périmètre positif qui tient.
+
+## Refusé n'est pas non-évalué
+
+Un juge qui dépasse son délai ou se fait tuer ne rend pas de verdict. Le lire
+comme un « objectif non atteint » coûte deux fois : on compte un échec de
+l'exécutant qui n'a pas eu lieu, et on lui renvoie au tour suivant un message de
+plomberie en guise de correction à apporter — il corrige un fantôme. Ces tours
+portent `nonEvalue` au journal, ne font bouger aucun compteur, et la campagne
+s'arrête en code 7 après `maxUnjudged` d'affilée.
+
+Limite connue : sous `shell: true`, un juge dont le binaire est introuvable
+ressort en `status 1`, indistinguable d'un refus honnête — le shell avale la
+distinction (mesuré sur Windows). Pour ces cas, sortez sur un code réservé
+depuis le juge lui-même.
+
+## Ce que le journal prouve
+
+Chaque tour porte `etat` : l'empreinte de l'arborescence surveillée **au moment
+du jugement**. Sans ce tampon, une ligne de journal se relit comme une preuve
+valable pour n'importe quel état ultérieur du dépôt — un verdict du tour 3 ne
+dit rien de ce que contient le disque au tour 7.
+
+Tout ce qui entre au journal est plafonné, et une coupe est **annoncée** :
+le texte porte `[…tronqué : N caractères omis]` et le champ `tronque` liste les
+clés concernées. Une troncature muette se relit comme un texte complet — c'est
+ainsi qu'on conclut « le modèle n'a rien produit » sur une sortie simplement
+coupée. Le marqueur part aussi vers l'exécutant quand c'est le verdict du juge
+qu'on lui renvoie : à lui de savoir qu'il lit un extrait.
 
 ## Le proxy
 
