@@ -81,6 +81,11 @@ sens. Vérifier `usage.completion_tokens` contre la limite demandée avant tout 
   d'écriture) et `test/verdict-stamp.test.mjs` (stérilité, tampon, troncature). Toute modif de
   `src/run.mjs` qui touche le sceau, l'isolation, la sonde ou les codes de sortie exige un test
   qui échoue sans le correctif — vérifier ce point en stashant le correctif, pas en le supposant.
+  **Et lire le résultat du stash comme un aiguillage, pas comme une formalité** : test rouge =
+  il a des dents, on garde. Test vert alors que le défaut est bel et bien revenu = le test n'est
+  pas en cause, c'est le harnais qui n'a aucun garde-fou pour ce cas — écrire la règle manquante
+  avant d'écrire un autre test. (Repris de `blocking-io-guard` §5 chez bytedance/deer-flow, qui
+  en fait une étape numérotée obligatoire plutôt qu'une bonne intention.)
 - Codes de sortie = contrat public documenté dans le README (0 succès · 1 épuisé · 2 escalade ·
   3 sceau rompu · 4 stérile · 5 fuite de périmètre · 6 sonde en échec · 7 juge non évaluable ·
   8 périmètre d'écriture). Les changer casse les appelants — bump majeur. En ajouter un nouveau
