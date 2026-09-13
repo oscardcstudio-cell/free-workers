@@ -247,7 +247,11 @@ const sceauRompu = () => {
 // pendant trois tours n'est pas en train d'échouer, il est en train de tourner à
 // vide. On prend une empreinte de l'arborescence (chemins + tailles + dates) et
 // on la compare d'un tour à l'autre.
-const IGNORE = new Set(['.git', 'node_modules', '.free-workers'])
+// `.claude` et `.superpowers` : espace de Claude Code lui-même — worktrees d'AUTRES
+// sessions, journaux de plans. Mesuré le 2026-09-13 (Mecene, 15 worktrees actifs) :
+// deux runs arrêtés en code 8 au tour 1, avant toute écriture de l'exécutant, sur
+// des fichiers que d'autres conversations bougeaient sous `.claude/worktrees/`.
+const IGNORE = new Set(['.git', 'node_modules', '.free-workers', '.claude', '.superpowers'])
 function empreinteArbre(dir, profondeur = 0) {
   if (profondeur > 6) return ''
   let acc = ''
