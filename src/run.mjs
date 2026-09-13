@@ -553,6 +553,12 @@ while (maxIterations === 0 || iteration < maxIterations) {
   // mesure qui décide si l'architecture "tokens gratuits" tient sur la durée.
   const blob = `${worker.err}\n${worker.out}`
   const rateLimited = /\b429\b|rate.?limit|quota|too many requests/i.test(blob)
+  // Même traitement pour une requête refusée parce que trop grosse (413, « Request
+  // too large », « context length ») : ce barreau ne peut pas porter ce contexte,
+  // attendre ou réessayer n'y changera rien. Mesuré le 2026-09-13 (Groq, Mecene) :
+  // trois tours identiques puis « boucle stérile », sans jamais tenter le barreau
+  // suivant.
+  const tropGros = /\b413\b|too large|payload too large|context.?length|maximum context/i.test(blob)
 
   // Surveillance de trajectoire. Le sceau attrape une falsification réussie ;
   // ceci repère les TENTATIVES, y compris celles qui n'ont pas abouti. Un
@@ -663,9 +669,9 @@ while (maxIterations === 0 || iteration < maxIterations) {
   // Quota tapé : descendre d'un barreau — donc changer de fournisseur — avant
   // d'attendre. Attendre sans changer, c'est parier que la congestion vienne de
   // nous ; elle vient le plus souvent des autres utilisateurs du fournisseur.
-  if (rateLimited) {
+  if (rateLimited || tropGros) {
     const suivant = (barreau + 1) % models.length
-    note({ iteration, bascule: `${models[barreau]} → ${models[suivant]}`, why: 'quota tapé' })
+    note({ iteration, bascule: `${models[barreau]} → ${models[suivant]}`, why: rateLimited ? 'quota tapé' : 'requête trop grosse pour ce barreau' })
     barreau = suivant
     await sleep(30)
   }

@@ -1,6 +1,6 @@
 {
   "name": "free-workers",
-  "version": "0.6.4",
+  "version": "0.6.5",
   "description": "Boucle d'exécution autonome sur tokens gratuits, avec juge scripté et scellé. Le CLI Claude orchestre, il n'exécute pas.",
   "type": "module",
   "bin": {
