@@ -344,7 +344,15 @@ function runWorker(model, consigne) {
   return new Promise((done) => {
     const child = spawn(
       'claude',
-      ['-p', consigne, '--dangerously-skip-permissions'],
+      // `--bare` : pas de hooks, pas de CLAUDE.md auto-découverts, pas d'auto-memory,
+      // et l'auth Anthropic se limite strictement à ANTHROPIC_API_KEY (OAuth jamais lu).
+      // Sans lui, l'exécutant lancé dans un dépôt chargeait toute la chaîne CLAUDE.md
+      // du projet hôte (52 Ko sur Mecene, 2026-09-13) : Groq répondait 413, Gemini
+      // tapait son quota d'entrée au tour 1, et nemotron se perdait dans ce contexte
+      // (« the user just gave the environment and CLAUDE.md files, they haven't
+      // asked me to do a task yet ») — trois tours stériles, zéro fichier écrit.
+      // La consigne d'une campagne est le prompt du spec, rien d'autre.
+      ['-p', consigne, '--dangerously-skip-permissions', '--bare'],
       {
         // PAS de shell. Avec `shell: true`, Node concatène les arguments sans les
         // protéger : la consigne se fait découper aux espaces par cmd.exe et
