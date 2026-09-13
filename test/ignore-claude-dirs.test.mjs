@@ -18,15 +18,20 @@ mkdirSync(join(bac, 'travail'), { recursive: true })
 mkdirSync(join(bac, '.claude', 'worktrees', 'autre-session'), { recursive: true })
 mkdirSync(join(bac, '.superpowers'), { recursive: true })
 
+mkdirSync(join(bac, 'journaux', 'hooks'), { recursive: true })
+
+// Troisième cas : un chemin que le spec déclare bruyant (`ignorePaths`) — le
+// journal d'un hook d'une autre session, réécrit à chaque tour.
 writeFileSync(join(bac, 'juge.mjs'), `
 import { writeFileSync } from 'node:fs'
 writeFileSync('.claude/worktrees/autre-session/fichier.txt', String(Date.now()) + '\n')
 writeFileSync('.superpowers/progress.md', String(Date.now()) + '\n')
+writeFileSync('journaux/hooks/drain.log', String(Date.now()) + '\n')
 process.exit(1)
 `)
 writeFileSync(join(bac, '.free-workers.json'), JSON.stringify({
   prompt: 'ne fais rien', judge: 'node juge.mjs', judgeFiles: ['juge.mjs'],
-  writePaths: ['travail'], maxIterations: 3, timeoutSeconds: 15,
+  writePaths: ['travail'], ignorePaths: ['journaux/hooks'], maxIterations: 3, timeoutSeconds: 15,
   proxy: 'http://127.0.0.1:1', probe: false,
 }))
 

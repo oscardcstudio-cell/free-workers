@@ -77,6 +77,13 @@ const {
   // droit de toucher. Vide = aucun contrôle, comportement d'avant. Une liste
   // d'interdits ne tient pas — l'exécutant trouve une autre porte.
   writePaths = [],
+  // Chemins (relatifs à la racine) que d'AUTRES processus écrivent pendant la
+  // campagne et qui ne doivent compter ni comme écriture de l'exécutant ni comme
+  // fuite : journaux de hooks d'autres sessions Claude Code sur le même dépôt.
+  // Mesuré Mecene 2026-09-13 : `.planning/logs/drain-notes.log` réécrit par une
+  // autre conversation → sortie 8 au tour 1. À déclarer explicitement, jamais
+  // déduit de .gitignore (un `.env` ignoré par git reste une écriture à dénoncer).
+  ignorePaths = [],
   // Travailler dans un worktree git jeté : la boucle n'écrit jamais dans l'arbre
   // de travail d'Oscar, et une campagne qui déraille se supprime d'une commande.
   isolate = false,
@@ -210,7 +217,8 @@ function statutDepot() {
   const r = spawnSync('git', ['status', '--porcelain'], { encoding: 'utf8', cwd: racineDepot })
   return new Set(
     (r.stdout ?? '').split('\n').map((l) => l.trim()).filter(Boolean)
-      .filter((l) => !l.includes('.free-workers') && !l.includes('.claude/worktrees')),
+      .filter((l) => !l.includes('.free-workers') && !l.includes('.claude/worktrees'))
+      .filter((l) => !cheminIgnore(l.slice(3).trim())),
   )
 }
 
@@ -252,6 +260,15 @@ const sceauRompu = () => {
 // deux runs arrêtés en code 8 au tour 1, avant toute écriture de l'exécutant, sur
 // des fichiers que d'autres conversations bougeaient sous `.claude/worktrees/`.
 const IGNORE = new Set(['.git', 'node_modules', '.free-workers', '.claude', '.superpowers'])
+// `ignorePaths` du spec : préfixes relatifs, séparateurs unifiés. Déclaration de
+// fonction (hoistée) : `statutDepot()` s'en sert avant ce point du fichier.
+function cheminIgnore(chemin) {
+  const q = chemin.split('\\').join('/').replace(/^\.\//, '')
+  return ignorePaths.some((entree) => {
+    const n = entree.split('\\').join('/').replace(/^\.\//, '').replace(/\/+$/, '')
+    return n !== '' && (q === n || q.startsWith(`${n}/`))
+  })
+}
 function empreinteArbre(dir, profondeur = 0) {
   if (profondeur > 6) return ''
   let acc = ''
@@ -260,6 +277,7 @@ function empreinteArbre(dir, profondeur = 0) {
   for (const e of entrees.sort((a, b) => a.name.localeCompare(b.name))) {
     if (IGNORE.has(e.name)) continue
     const p = join(dir, e.name)
+    if (cheminIgnore(relative(RACINE, p))) continue
     if (e.isDirectory()) acc += empreinteArbre(p, profondeur + 1)
     else {
       try {
