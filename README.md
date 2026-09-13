@@ -264,6 +264,15 @@ Le contrôle porte sur le tour entier, **juge compris** : un juge qui écrit son
 rapport doit déclarer l'endroit où il l'écrit. Une liste d'interdits ne tiendrait
 pas — on trouve toujours une autre porte ; c'est le périmètre positif qui tient.
 
+Le scan ignore `.git/`, `node_modules/`, `.free-workers/`, `.claude/` et
+`.superpowers/` : ce sont l'espace du harnais et celui de Claude Code lui-même
+(worktrees d'autres sessions, journaux de plans). Une conversation parallèle
+qui bouge des fichiers là-dessous pendant un tour n'est pas une écriture de la
+campagne — sans cette exclusion, un dépôt à quinze worktrees actifs sortait en
+code 8 au premier tour, avant toute écriture de l'exécutant (mesuré 2026-09-13).
+Un worktree git posé hors du dépôt n'est jamais scanné. Corollaire : une
+écriture de la campagne dans ces dossiers n'est pas détectée non plus.
+
 ## Refusé n'est pas non-évalué
 
 Un juge qui dépasse son délai ou se fait tuer ne rend pas de verdict. Le lire
