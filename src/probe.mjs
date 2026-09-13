@@ -23,8 +23,7 @@ const env = readFileSync(join(homedir(), '.fcc', '.env'), 'utf8')
 // Guillemets optionnels : fcc v6.2 réécrit ~/.fcc/.env sans guillemets (constaté le
 // 2026-09-13, sonde en échec « clé absente » sur une clé bien présente). Même règle
 // que `cle()` dans models.mjs.
-const key = env.match(/^NVIDIA_NIM_API_KEY="?([^"
-]+)"?/m)?.[1]
+const key = env.match(/^NVIDIA_NIM_API_KEY="?([^"\n]+)"?/m)?.[1]
 if (!key) throw new Error('NVIDIA_NIM_API_KEY absent de ~/.fcc/.env')
 
 // Candidats plausibles pour du travail d'agent : assez gros, et connus pour
