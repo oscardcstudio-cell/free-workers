@@ -355,13 +355,33 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
   })
 }
 
+// Où est le vrai binaire `claude` ? Sans shell, Node ne résout que les `.exe` : sur une
+// machine où le CLI vient de npm (`claude.cmd` qui appelle
+// `node_modules/@anthropic-ai/claude-code/bin/claude.exe`), `spawn('claude')` rend
+// ENOENT (mesuré le 2026-10-17, campagne after-you). On cherche donc l'exe lui-même.
+// Surcharge possible : FREE_WORKERS_CLAUDE=<chemin complet de l'exécutable>.
+let CLAUDE_BIN = null
+function resoudreClaude() {
+  if (CLAUDE_BIN) return CLAUDE_BIN
+  if (process.env.FREE_WORKERS_CLAUDE) return (CLAUDE_BIN = process.env.FREE_WORKERS_CLAUDE)
+  if (process.platform === 'win32') {
+    const candidats = [
+      join(process.env.APPDATA ?? '', 'npm', 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe'),
+      join(process.env.USERPROFILE ?? '', '.local', 'bin', 'claude.exe'),
+    ]
+    const trouve = candidats.find((c) => c && existsSync(c))
+    if (trouve) return (CLAUDE_BIN = trouve)
+  }
+  return (CLAUDE_BIN = 'claude')
+}
+
 // Un tour d'exécutant : claude -p headless, routé vers le proxy gratuit.
 // Pas de flux interactif, pas d'historique — le contexte repart propre à chaque
 // tour, c'est ce qui empêche la boucle de dériver.
 function runWorker(model, consigne) {
   return new Promise((done) => {
     const child = spawn(
-      'claude',
+      resoudreClaude(),
       // `--bare` : pas de hooks, pas de CLAUDE.md auto-découverts, pas d'auto-memory,
       // et l'auth Anthropic se limite strictement à ANTHROPIC_API_KEY (OAuth jamais lu).
       // Sans lui, l'exécutant lancé dans un dépôt chargeait toute la chaîne CLAUDE.md
