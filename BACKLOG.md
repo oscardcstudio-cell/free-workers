@@ -257,3 +257,11 @@ Sur la tour (Windows 11, uv récent), `uv tool install git+https://github.com/al
 (`--python "%APPDATA%/uv/python/cpython-3.12.14-windows-x86_64-none/python.exe"`). Le README dit seulement
 « `uv tool install`, config `~/.fcc/.env` » : il manque la commande exacte d'installation, le nom du paquet, et ce
 contournement. À faire : §Le proxy du README → procédure d'installation complète + sonde `fcc-server --version`.
+
+## La sonde par défaut exige une clé NVIDIA NIM, même quand le proxy tourne sur un autre fournisseur [2026-10-17]
+
+`src/probe.mjs` lit `NVIDIA_NIM_API_KEY` dans `~/.fcc/.env` et s'arrête net (« absent ») si elle manque — alors que fcc était
+configuré et opérationnel sur OpenRouter seul (15 modèles `:free`, provider `open_router: ready`). La sonde mesure un
+fournisseur précis, pas « le proxy répond-il », ce que le README annonce pourtant comme son rôle. Contournement sur la
+campagne after-you : `"probe": "sh scripts/sonde-proxy.sh"` (un POST `/v1/messages` sur le proxy, exit 0 si HTTP 200).
+À faire : sonde par défaut = requête au proxy configuré dans le spec, et seulement en option la sonde NIM directe.
