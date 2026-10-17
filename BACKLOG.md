@@ -265,3 +265,13 @@ configuré et opérationnel sur OpenRouter seul (15 modèles `:free`, provider `
 fournisseur précis, pas « le proxy répond-il », ce que le README annonce pourtant comme son rôle. Contournement sur la
 campagne after-you : `"probe": "sh scripts/sonde-proxy.sh"` (un POST `/v1/messages` sur le proxy, exit 0 si HTTP 200).
 À faire : sonde par défaut = requête au proxy configuré dans le spec, et seulement en option la sonde NIM directe.
+
+## Le périmètre d'écriture impute à l'exécutant les écritures d'autres processus [2026-10-17]
+
+Campagne after-you, `isolate: false`, `writePaths: ["theorie/THEORIE.md"]` : arrêt code 8 au tour 1 pour
+`.beads/embeddeddolt/.../journal.idx` (base Dolt de beads, mise à jour par ses hooks git) et `notes/drive/.after-you.new`
+(fichier temporaire d'un script de veille qui tourne en parallèle). Aucune de ces écritures n'est de l'exécutant. Le
+contrôle compare l'arborescence avant/après le tour sans distinguer l'auteur, donc tout dépôt vivant (hooks, watchers,
+bases embarquées) déclenche un faux positif. Contournement : `isolate: true` (le worktree n'a ni la base ni le watcher).
+À faire : ignorer par défaut les chemins gitignorés et les dossiers `.beads/`, `.dolt/`, ou documenter noir sur blanc que
+`writePaths` exige un dépôt où rien d'autre n'écrit pendant la campagne.
