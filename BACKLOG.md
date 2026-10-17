@@ -275,3 +275,20 @@ contrôle compare l'arborescence avant/après le tour sans distinguer l'auteur, 
 bases embarquées) déclenche un faux positif. Contournement : `isolate: true` (le worktree n'a ni la base ni le watcher).
 À faire : ignorer par défaut les chemins gitignorés et les dossiers `.beads/`, `.dolt/`, ou documenter noir sur blanc que
 `writePaths` exige un dépôt où rien d'autre n'écrit pendant la campagne.
+
+## Un 529 « Overloaded » du proxy n'est pas lu comme un quota : pas de descente d'échelle [2026-10-17]
+
+Campagne after-you, barreau `opus` câblé sur `nemotron-3-ultra-550b:free` (OpenRouter) : trois tours d'affilée avec
+`workerDit: "API Error: Repeated 529 Overloaded errors"`, `rateLimited: false`, `aBouge: false`, 3 s chacun — la boucle
+reste sur le même barreau au lieu de descendre vers `sonnet`/`haiku`. Le détecteur de quota ne reconnaît que le 429 ;
+le 529 (surcharge côté fournisseur, très fréquent sur les modèles gratuits populaires) passe pour un échec de
+l'exécutant. À faire : traiter 529 / « Overloaded » / « at capacity » comme `rateLimited: true` → barreau suivant.
+
+## La détection de « fuite de périmètre » arrête la campagne dès que l'orchestrateur touche le dépôt d'origine [2026-10-17]
+
+Même campagne, `isolate: true` : arrêt code 5 au tour 4 pour `M PLAN.md` dans le dépôt d'origine — une modification
+faite par Claude (l'orchestrateur), pas par l'exécutant. Sur un dépôt où l'orchestrateur, une tâche planifiée
+(`CassetteDaily` qui commit des journaux) ou un hook écrivent pendant la campagne, le worktree ne protège de rien :
+toute écriture d'autrui est imputée à l'exécutant. Contournement : lancer la campagne depuis un **clone séparé** du
+dépôt (`_fw-after-you`), que personne d'autre ne touche, et rapatrier les commits à la main. À documenter dans le
+README (§isolation) : « le dépôt d'origine doit être figé pendant la campagne, ou utiliser un clone dédié ».
