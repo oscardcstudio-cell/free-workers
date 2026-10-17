@@ -300,3 +300,18 @@ Campagne after-you (clone dédié, `writePaths: ["theorie/THEORIE.md"]`) : arrê
 pourtant produit 14,6 Ko de `THEORIE.md` conforme au périmètre. Contournement : déclarer le dossier (`"theorie/"`).
 À faire : tolérer `<cible>.new` / `<cible>.tmp` / `<cible>~` pour toute cible déclarée, ou documenter que `writePaths`
 se déclare par dossier.
+
+## Chaque relance repart d'un worktree neuf : le travail des tours précédents est perdu si l'orchestrateur ne le rapatrie pas à la main [2026-10-17]
+
+Campagne after-you par sections : trois relances (codes 8, 5, 8 — tous des faux positifs du périmètre), trois worktrees
+`free-workers-<mots>` différents, et à chaque fois les fichiers produits (6 à 7 Ko par section) restaient dans l'ancien
+worktree non commité. Rapatriement manuel à chaque fois (`cp` vers la branche principale du clone + commit) avant de
+relancer. À faire : à l'arrêt (quel que soit le code), commiter l'état du worktree sur sa branche `free-workers/<nom>`
+et l'indiquer dans le journal ; au démarrage, proposer de repartir du dernier worktree de la même campagne.
+
+## Un exécutant qui écrit avec un chemin absolu Windows produit un nom de fichier aplati, hors périmètre [2026-10-17]
+
+Tour 3 : le modèle a passé `C:\dev\…\theorie\sections\05-pouvoir.md` à l'outil Write ; le fichier est arrivé à la racine
+du worktree sous un nom où les antislashs ont disparu (`Cdevclaude…05-pouvoir.md`), donc hors `writePaths` → code 8,
+alors que le contenu était bon. Contournement : la consigne exige un chemin relatif. À faire : normaliser le chemin
+détecté avant de juger le périmètre, ou signaler « chemin absolu aplati » plutôt que « fuite ».
