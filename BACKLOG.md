@@ -248,3 +248,12 @@ totale en juin 2026) ne s'applique pas ici : il n'a pas de juge scripté.
 - [ ] **Le contrôle de périmètre compte les écritures du JUGE comme celles de l'exécutant.** Campagne du 2026-08-23, v0.6.0 : `writePaths: ["candidate/select.mjs"]`, et la boucle s'est arrêtée en code 8 sur `candidate/JOURNAL.md` — un fichier que **le juge** écrit à chaque verdict, jamais l'exécutant. Contournement immédiat : déclarer les sorties du juge dans `writePaths`, ce qui revient à autoriser l'exécutant à les écrire aussi, donc à affaiblir le périmètre pour une raison qui n'a rien à voir avec lui. Même classe que le garde anti-stérilité signalé plus haut : les deux confondent « le disque a bougé » avec « l'exécutant a agi ». **Piste commune aux deux** : prendre l'empreinte de l'espace de travail *avant* de lancer la commande de juge, et n'attribuer à l'exécutant que le delta antérieur.
 
 - [ ] **Pas de passage de serveurs MCP à l'exécutant.** Besoin exprimé le 2026-10-09 (projet paranoiac, Unreal Engine) : piloter l'éditeur Unreal via un MCP depuis une campagne free-workers. `claude -p` accepte `--mcp-config`, mais la boucle ne le transmet pas (aucune mention de MCP dans `src/`). Deux limites à lever avant que ça serve : un champ `mcpConfig` dans le spec, et un juge capable de lire l'état de l'éditeur (Remote Control / Python), car les `.uasset` sont binaires. À noter aussi : un MCP Unreal expose 150 à 400 outils, ce qui sature le contexte d'un modèle gratuit.
+
+## Installation de `fcc` sur une machine neuve : `uv tool install` échoue sur le lien Python [2026-10-17]
+
+Sur la tour (Windows 11, uv récent), `uv tool install git+https://github.com/alishahryar1/free-claude-code` échoue avec
+« Missing expected target directory for Python minor version link » alors que le CPython est bien téléchargé sous
+`%APPDATA%\uv\python\cpython-3.12.x-…`. Contournement : passer l'interpréteur en chemin absolu
+(`--python "%APPDATA%/uv/python/cpython-3.12.14-windows-x86_64-none/python.exe"`). Le README dit seulement
+« `uv tool install`, config `~/.fcc/.env` » : il manque la commande exacte d'installation, le nom du paquet, et ce
+contournement. À faire : §Le proxy du README → procédure d'installation complète + sonde `fcc-server --version`.
