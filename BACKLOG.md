@@ -292,3 +292,11 @@ faite par Claude (l'orchestrateur), pas par l'exécutant. Sur un dépôt où l'o
 toute écriture d'autrui est imputée à l'exécutant. Contournement : lancer la campagne depuis un **clone séparé** du
 dépôt (`_fw-after-you`), que personne d'autre ne touche, et rapatrier les commits à la main. À documenter dans le
 README (§isolation) : « le dépôt d'origine doit être figé pendant la campagne, ou utiliser un clone dédié ».
+
+## `writePaths` refuse le fichier temporaire que l'outil Write de l'exécutant crée à côté de la cible [2026-10-17]
+
+Campagne after-you (clone dédié, `writePaths: ["theorie/THEORIE.md"]`) : arrêt code 8 au tour 1 pour
+`theorie/THEORIE.md.new` — le fichier temporaire d'écriture atomique de l'exécutant, pas une fuite. Le tour avait
+pourtant produit 14,6 Ko de `THEORIE.md` conforme au périmètre. Contournement : déclarer le dossier (`"theorie/"`).
+À faire : tolérer `<cible>.new` / `<cible>.tmp` / `<cible>~` pour toute cible déclarée, ou documenter que `writePaths`
+se déclare par dossier.
