@@ -21,6 +21,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync, appendFileSync, rmS
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
+import { createHash } from 'node:crypto'
 
 const ICI = dirname(fileURLToPath(import.meta.url))
 const CIBLE = resolve(process.argv[2] ?? '.')
@@ -56,6 +57,13 @@ if (existsSync(PID)) {
   rapatrier()
 }
 
+// 1 bis. Mission déjà déclarée « fini » et rien n'a changé depuis (config + fichiers de mission) :
+// on n'appelle pas opus pour l'entendre le redire — un tick toutes les 10 min ferait 144 appels
+// par jour pour rien. Le hash change dès qu'Oscar touche la mission ou le programme.
+const empreinteMission = createHash('sha1').update(readFileSync(CONF_PATH, 'utf8') + conf.fichiersMission.map((f) => { try { return readFileSync(join(CIBLE, f), 'utf8') } catch { return '' } }).join('\n')).digest('hex').slice(0, 12)
+const derniereDecision = journal().filter((l) => l.tick === 'décision').at(-1)
+if (derniereDecision?.decision === 'fini' && derniereDecision.empreinteMission === empreinteMission) { note({ tick: 'mission accomplie, en attente d\'une nouvelle mission', empreinteMission }); process.exit(0) }
+
 // 2. Plafond journalier de décisions (chaque décision = un appel opus).
 const aujourdhui = new Date().toISOString().slice(0, 10)
 const decisionsDuJour = journal().filter((l) => l.tick === 'décision' && l.at.startsWith(aujourdhui)).length
@@ -90,7 +98,7 @@ if (r.status !== 0 || isError) { note({ tick: 'décision', erreur: (sortie || r.
 const bloc = sortie.match(/\{[\s\S]*\}/)
 let decision
 try { decision = JSON.parse(bloc[0]) } catch { note({ tick: 'décision', erreur: 'JSON illisible', extrait: sortie.slice(0, 300), usage }); process.exit(1) }
-note({ tick: 'décision', decision: decision.decision, titre: decision.titre, pourquoi: decision.pourquoi, usage, dureeMs: Date.now() - t0 })
+note({ tick: 'décision', decision: decision.decision, titre: decision.titre, pourquoi: decision.pourquoi, usage, dureeMs: Date.now() - t0, empreinteMission })
 
 if (decision.decision !== 'campagne') process.exit(0)
 
