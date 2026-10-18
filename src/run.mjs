@@ -10,7 +10,7 @@
 // déclaration de l'exécutant.
 
 import { spawn, spawnSync } from 'node:child_process'
-import { readFileSync, appendFileSync, mkdirSync, existsSync, statSync, readdirSync } from 'node:fs'
+import { readFileSync, appendFileSync, mkdirSync, existsSync, statSync, readdirSync, renameSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { dirname, resolve, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -565,7 +565,27 @@ while (maxIterations === 0 || iteration < maxIterations) {
   // campagne écrit-elle là où elle a dit ? », et un juge qui va gratter ailleurs
   // que dans sa zone déclarée est un juge qu'on avait mal compris.
   if (writePaths.length) {
-    const hors = cheminsTouches(scanTour, scan).filter((p) => !dansLePerimetre(p))
+    // Chemin absolu aplati : sur Windows, un exécutant qui passe un chemin absolu (C:\dev\...\theorie\v2\04-droit.md)
+    // à son outil Write voit parfois le fichier atterrir à la RACINE sous un nom où les
+    // séparateurs ont disparu (« C:devclaude…theoriev204-droit.md »). Ce n'est pas une
+    // fuite : le contenu est bon, seul le nom est cassé. On le remet à la place visée
+    // quand elle se reconnaît (le nom aplati se termine par un dossier déclaré + un nom
+    // de fichier), et on le journalise — mesuré trois fois le 2026-10-17 (campagne after-you).
+    const aplatis = cheminsTouches(scanTour, scan).filter((p) => !p.includes('/') && !p.includes('\\') && /^C[^A-Za-z0-9]?dev/i.test(p))
+    for (const p of aplatis) {
+      const plat = (x) => x.replace(/[^A-Za-z0-9._-]/g, '').toLowerCase()
+      const cible = writePaths.map((w) => w.replace(/[\\/]+$/, '')).find((w) => plat(p).includes(plat(w)))
+      const m = cible && plat(p).match(new RegExp(plat(cible) + '([a-z0-9][a-z0-9._-]*)$', 'i'))
+      if (!m) continue
+      const dest = join(cible, m[1])
+      try {
+        mkdirSync(join(RACINE, cible), { recursive: true })
+        if (!existsSync(join(RACINE, dest))) renameSync(join(RACINE, p), join(RACINE, dest))
+        note({ iteration, info: 'chemin absolu aplati relocalisé', de: p, vers: dest })
+      } catch {}
+    }
+    const scanRelocalise = aplatis.length ? scanner() : scan
+    const hors = cheminsTouches(scanTour, scanRelocalise).filter((p) => !dansLePerimetre(p))
     if (hors.length) {
       note({
         iteration,

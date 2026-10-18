@@ -309,7 +309,13 @@ worktree non commité. Rapatriement manuel à chaque fois (`cp` vers la branche 
 relancer. À faire : à l'arrêt (quel que soit le code), commiter l'état du worktree sur sa branche `free-workers/<nom>`
 et l'indiquer dans le journal ; au démarrage, proposer de repartir du dernier worktree de la même campagne.
 
-## Un exécutant qui écrit avec un chemin absolu Windows produit un nom de fichier aplati, hors périmètre [2026-10-17]
+## TRAITÉ (2026-10-18, partiel) — Un exécutant qui écrit avec un chemin absolu Windows produit un nom de fichier aplati, hors périmètre [2026-10-17]
+
+Garantie obtenue : avant le contrôle de périmètre, `run.mjs` repère à la racine du worktree un fichier dont le nom aplati
+(`C:devclaude…theoriev204-droit.md`) contient un dossier déclaré dans `writePaths`, le déplace à l'emplacement visé
+(`theorie/v2/04-droit.md`) et journalise `info: 'chemin absolu aplati relocalisé'`. Non couvert : pas encore de test
+dédié (à écrire : `test/flattened-path.test.mjs`) ; le cas où le nom aplati ne contient aucun dossier déclaré reste
+un arrêt code 8. Reproduit 3 fois le 2026-10-17 avant correction.
 
 Tour 3 : le modèle a passé `C:\dev\…\theorie\sections\05-pouvoir.md` à l'outil Write ; le fichier est arrivé à la racine
 du worktree sous un nom où les antislashs ont disparu (`Cdevclaude…05-pouvoir.md`), donc hors `writePaths` → code 8,
