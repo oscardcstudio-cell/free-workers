@@ -1,0 +1,143 @@
+#!/usr/bin/env node
+// free-workers-orchestrate — un tick d'orchestration autonome.
+//
+// Doctrine (CLAUDE.md) : le CLI Claude orchestre, il n'exécute pas. Ici l'orchestrateur est
+// `claude -p` sur opus, appelé LE MOINS POSSIBLE : seulement quand aucune campagne ne tourne
+// et qu'une décision est due. Tout le reste est déterministe et ne coûte aucun token :
+// surveiller la campagne en cours, rapatrier son résultat, journaliser, relancer.
+//
+// Déclenchement : une tâche planifiée appelle ce tick toutes les N minutes (voir README).
+// État : tout vit sur disque dans le dépôt cible, dossier `.orchestrateur/`.
+//
+// Usage : free-workers-orchestrate [chemin du dépôt cible]   (défaut : dossier courant)
+// Config : <cible>/.orchestrateur.json
+//   { "mission": "texte lu par opus à chaque décision",
+//     "fichiersMission": ["PROGRAMME.md", ...],   // lus et passés à opus (tronqués)
+//     "writePaths": ["theorie/"],                 // périmètre imposé aux campagnes
+//     "modele": "opus", "maxDecisionsParJour": 24, "maxCaracteresContexte": 12000 }
+
+import { spawn, spawnSync, execSync } from 'node:child_process'
+import { readFileSync, writeFileSync, mkdirSync, existsSync, appendFileSync, rmSync, openSync } from 'node:fs'
+import { join, resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ICI = dirname(fileURLToPath(import.meta.url))
+const CIBLE = resolve(process.argv[2] ?? '.')
+const CONF_PATH = join(CIBLE, '.orchestrateur.json')
+const DIR = join(CIBLE, '.orchestrateur')
+const JOURNAL = join(DIR, 'journal.jsonl')
+const PID = join(DIR, 'campagne.pid')
+const ETAT = join(DIR, 'ETAT.md')
+const RUN_LOG = join(DIR, 'campagne.log')
+
+if (!existsSync(CONF_PATH)) {
+  console.error(`orchestrate : ${CONF_PATH} introuvable.\n\nExemple :\n` + JSON.stringify({
+    mission: 'Consolider la théorie du projet, un fichier par campagne.',
+    fichiersMission: ['theorie/PROGRAMME.md'],
+    writePaths: ['theorie/'],
+    modele: 'opus', maxDecisionsParJour: 24,
+  }, null, 2))
+  process.exit(64)
+}
+const conf = Object.assign({ modele: 'opus', maxDecisionsParJour: 24, maxCaracteresContexte: 12000, fichiersMission: [], writePaths: [] },
+  JSON.parse(readFileSync(CONF_PATH, 'utf8')))
+mkdirSync(DIR, { recursive: true })
+
+const note = (o) => { const l = { at: new Date().toISOString(), ...o }; appendFileSync(JOURNAL, JSON.stringify(l) + '\n'); console.log(JSON.stringify(l)) }
+const journal = () => existsSync(JOURNAL) ? readFileSync(JOURNAL, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []
+const vivant = (pid) => { try { process.kill(pid, 0); return true } catch { return false } }
+
+// 1. Une campagne tourne ? Alors rien à décider : zéro token, on sort.
+if (existsSync(PID)) {
+  const pid = Number(readFileSync(PID, 'utf8'))
+  if (vivant(pid)) { note({ tick: 'campagne en cours', pid }); process.exit(0) }
+  rmSync(PID)
+  rapatrier()
+}
+
+// 2. Plafond journalier de décisions (chaque décision = un appel opus).
+const aujourdhui = new Date().toISOString().slice(0, 10)
+const decisionsDuJour = journal().filter((l) => l.tick === 'décision' && l.at.startsWith(aujourdhui)).length
+if (decisionsDuJour >= conf.maxDecisionsParJour) { note({ tick: 'plafond journalier atteint', decisionsDuJour }); process.exit(0) }
+
+// 3. Décision : opus lit l'état et rend la prochaine campagne (ou « fini »).
+const contexte = construireContexte()
+writeFileSync(ETAT, contexte)
+const consigne = `Tu es l'orchestrateur d'un programme autonome (projet dans ${CIBLE}). Tu ne fais RIEN toi-même : tu décides de la PROCHAINE campagne free-workers, exécutée par un petit modèle gratuit avec un juge shell. Lis l'état ci-dessous, puis réponds UNIQUEMENT par un bloc JSON (rien avant, rien après) de cette forme :
+{"decision":"campagne","titre":"<5 mots>","pourquoi":"<1 phrase>","spec":{"prompt":"<consigne pour le petit modèle : UNE action, un fichier neuf, chemin relatif, critères mesurables>","judge":"node .orchestrateur/juge.mjs","judgeFiles":[".orchestrateur/juge.mjs"],"writePaths":${JSON.stringify(conf.writePaths)},"mode":"objective","maxIterations":12,"maxConsecutiveFailures":12,"maxIdleIterations":3,"isolate":true,"timeoutSeconds":900},"juge":"<contenu complet de juge.mjs : Node stdlib, relit le disque, exit 0 seulement si l'objectif est atteint, imprime ce qui manque sinon>"}
+ou {"decision":"fini","pourquoi":"<1 phrase>"} si la mission est accomplie ou bloquée par une question humaine.
+Règles : une campagne = un objectif petit (un fichier, 1500 à 4000 caractères) que le juge peut vérifier mécaniquement ; le petit modèle ne sait pas éditer un gros fichier, il sait créer un fichier neuf ; le juge ne croit jamais une déclaration ; ne répète pas une campagne déjà réussie ; si la dernière a échoué, change l'angle (plus petit, plus précis) ; pas d'emojis.
+
+=== ÉTAT ===
+${contexte}`
+
+const t0 = Date.now()
+// Pas de `--bare` ici : en bare, le CLI n'utilise que ANTHROPIC_API_KEY et ignore l'abonnement
+// (OAuth) — l'orchestrateur tourne sur l'abonnement d'Oscar, pas sur une clé. Il lit donc la
+// chaîne CLAUDE.md du dépôt cible : garder ces fichiers courts dans un dépôt orchestré.
+const r = spawnSync(resoudreClaude(), ['-p', consigne, '--model', conf.modele, '--output-format', 'json', '--dangerously-skip-permissions'],
+  { cwd: CIBLE, encoding: 'utf8', timeout: 300000, maxBuffer: 20 * 1024 * 1024, windowsHide: true })
+let sortie, usage = null, isError = false
+try { const j = JSON.parse(r.stdout); sortie = j.result ?? ''; usage = j.usage ?? null; isError = !!j.is_error; if (usage) usage = { in: usage.input_tokens, cache_read: usage.cache_read_input_tokens, cache_write: usage.cache_creation_input_tokens, out: usage.output_tokens, cost_usd: j.total_cost_usd } } catch { sortie = r.stdout ?? '' }
+if (r.status !== 0 || isError) { note({ tick: 'décision', erreur: (sortie || r.stderr || '').slice(0, 500), usage, dureeMs: Date.now() - t0 }); process.exit(1) }
+const bloc = sortie.match(/\{[\s\S]*\}/)
+let decision
+try { decision = JSON.parse(bloc[0]) } catch { note({ tick: 'décision', erreur: 'JSON illisible', extrait: sortie.slice(0, 300), usage }); process.exit(1) }
+note({ tick: 'décision', decision: decision.decision, titre: decision.titre, pourquoi: decision.pourquoi, usage, dureeMs: Date.now() - t0 })
+
+if (decision.decision !== 'campagne') process.exit(0)
+
+// 4. Écrire le juge et le spec, lancer free-workers détaché, retenir son pid. Fin du tick.
+writeFileSync(join(DIR, 'juge.mjs'), decision.juge)
+const spec = { ...decision.spec, judge: 'node .orchestrateur/juge.mjs', judgeFiles: ['.orchestrateur/juge.mjs'], writePaths: conf.writePaths.length ? conf.writePaths : decision.spec.writePaths, log: '.orchestrateur/campagne.jsonl', probe: conf.probe ?? 'sh scripts/sonde-proxy.sh' }
+writeFileSync(join(CIBLE, '.free-workers.json'), JSON.stringify(spec, null, 2))
+execSync('git add .orchestrateur/juge.mjs .free-workers.json && git commit -q -m "orchestrateur: ' + String(decision.titre).replace(/"/g, '') + '" || true', { cwd: CIBLE, stdio: 'ignore', shell: true })
+const out = openLog()
+const enfant = spawn(process.execPath, [join(ICI, 'run.mjs')], { cwd: CIBLE, detached: true, stdio: ['ignore', out, out], windowsHide: true })
+enfant.unref()
+writeFileSync(PID, String(enfant.pid))
+note({ tick: 'campagne lancée', pid: enfant.pid, titre: decision.titre })
+
+// ---------------------------------------------------------------------------
+function construireContexte() {
+  const parts = [`# Mission\n${conf.mission}`]
+  for (const f of conf.fichiersMission) {
+    const p = join(CIBLE, f)
+    if (existsSync(p)) parts.push(`# ${f}\n` + readFileSync(p, 'utf8').slice(0, 4000))
+  }
+  const derniers = journal().filter((l) => l.tick === 'décision' || l.tick === 'campagne terminée').slice(-6)
+  parts.push('# Dernières campagnes (journal orchestrateur)\n' + derniers.map((l) => JSON.stringify({ at: l.at, tick: l.tick, titre: l.titre, decision: l.decision, stop: l.stop, why: l.why, fichiers: l.fichiers })).join('\n'))
+  try { parts.push('# Arborescence des fichiers récents\n' + execSync('git log --name-only --pretty=format: -8', { cwd: CIBLE, encoding: 'utf8', shell: true }).split('\n').filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, 40).join('\n')) } catch {}
+  return parts.join('\n\n').slice(0, conf.maxCaracteresContexte)
+}
+
+function rapatrier() {
+  // La campagne vient de finir : lire sa dernière ligne de journal, fusionner si réussie.
+  const camp = join(CIBLE, '.orchestrateur', 'campagne.jsonl')
+  let derniere = {}
+  try { const l = readFileSync(camp, 'utf8').trim().split('\n'); derniere = JSON.parse(l[l.length - 1]) } catch {}
+  let fichiers = []
+  const branche = derniere.branche ?? derniere.branch
+  if (branche) {
+    try {
+      execSync(`git merge --no-edit ${branche}`, { cwd: CIBLE, stdio: 'ignore', shell: true })
+      fichiers = execSync('git diff --name-only HEAD~1 HEAD', { cwd: CIBLE, encoding: 'utf8', shell: true }).trim().split('\n').filter(Boolean)
+      try { execSync('git push -q', { cwd: CIBLE, stdio: 'ignore', shell: true }) } catch {}
+    } catch (e) { derniere.fusion = 'conflit, laissée sur sa branche' }
+  }
+  note({ tick: 'campagne terminée', stop: derniere.stop, why: derniere.why, branche, fichiers })
+}
+
+function openLog() {
+  return openSync(RUN_LOG, 'a')
+}
+
+function resoudreClaude() {
+  if (process.env.FREE_WORKERS_CLAUDE) return process.env.FREE_WORKERS_CLAUDE
+  if (process.platform === 'win32') {
+    const c = [join(process.env.APPDATA ?? '', 'npm', 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe'),
+      join(process.env.USERPROFILE ?? '', '.local', 'bin', 'claude.exe')].find((x) => existsSync(x))
+    if (c) return c
+  }
+  return 'claude'
+}

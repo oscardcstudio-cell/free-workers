@@ -333,3 +333,26 @@ Connecté à un abonnement, Claude Code envoie son jeton OAuth et **ignore** la 
 `CLAUDE_CONFIG_DIR` vide : sans identifiants, le CLI retombe sur la clé du proxy. Ça
 garantit aussi qu'un agent censé tourner gratuitement ne peut pas consommer l'abonnement en
 silence.
+
+## L'orchestrateur autonome (`free-workers-orchestrate`)
+
+Un **tick** toutes les N minutes (tâche planifiée), qui ne coûte aucun token tant qu'une campagne tourne.
+Quand plus rien ne tourne, le tick rapatrie le résultat (fusion de la branche du worktree, déterministe),
+puis appelle **une fois** `claude -p` (opus, abonnement — donc sans `--bare`, qui ignore l'OAuth) avec un
+état de quelques Ko (mission, fichiers de mission tronqués, six dernières campagnes). Opus répond par un
+JSON : la prochaine campagne (spec + juge complet) ou `fini`. Le tick écrit `.orchestrateur/juge.mjs` et
+`.free-workers.json`, lance `free-workers` détaché, retient son pid, et sort.
+
+```bash
+# dans le dépôt cible : .orchestrateur.json (mission, fichiersMission, writePaths, modele, maxDecisionsParJour, probe)
+free-workers-orchestrate C:\chemin\du\depot          # un tick, à la main
+schtasks /Create /TN FreeWorkersOrchestrate /TR "C:\...\free-workers\scripts\orchestrate-tick.cmd C:\chemin\du\depot" /SC MINUTE /MO 10 /F
+```
+
+Journal : `.orchestrateur/journal.jsonl` (une ligne par tick : `campagne en cours`, `campagne terminée`, `décision` avec
+l'usage de tokens, `campagne lancée`). Le dépôt cible doit être **figé pour tout autre écrivain** pendant une campagne
+(voir BACKLOG §périmètre) : on orchestre un clone dédié, pas le dépôt de travail.
+
+Mesuré le 2026-10-18 (première décision, projet after-you) : 52 s, 4 364 tokens de sortie, 88 k en écriture de cache,
+245 k relus du cache (la chaîne CLAUDE.md du poste pèse lourd : garder le dépôt orchestré léger, ou lancer le tick
+depuis un dossier sans CLAUDE.md parent).
