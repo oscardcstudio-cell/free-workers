@@ -67,7 +67,7 @@ writeFileSync(ETAT, contexte)
 const consigne = `Tu es l'orchestrateur d'un programme autonome (projet dans ${CIBLE}). Tu ne fais RIEN toi-même : tu décides de la PROCHAINE campagne free-workers, exécutée par un petit modèle gratuit avec un juge shell. Lis l'état ci-dessous, puis réponds UNIQUEMENT par un bloc JSON (rien avant, rien après) de cette forme :
 {"decision":"campagne","titre":"<5 mots>","pourquoi":"<1 phrase>","spec":{"prompt":"<consigne pour le petit modèle : UNE action, un fichier neuf, chemin relatif, critères mesurables>","judge":"node .orchestrateur/juge.mjs","judgeFiles":[".orchestrateur/juge.mjs"],"writePaths":${JSON.stringify(conf.writePaths)},"mode":"objective","maxIterations":12,"maxConsecutiveFailures":12,"maxIdleIterations":3,"isolate":true,"timeoutSeconds":900},"juge":"<contenu complet de juge.mjs : Node stdlib, relit le disque, exit 0 seulement si l'objectif est atteint, imprime ce qui manque sinon>"}
 ou {"decision":"fini","pourquoi":"<1 phrase>"} si la mission est accomplie ou bloquée par une question humaine.
-Règles : une campagne = un objectif petit (un fichier, 1500 à 4000 caractères) que le juge peut vérifier mécaniquement ; le petit modèle ne sait pas éditer un gros fichier, il sait créer un fichier neuf ; le juge ne croit jamais une déclaration ; ne répète pas une campagne déjà réussie ; si la dernière a échoué, change l'angle (plus petit, plus précis) ; pas d'emojis.
+Règles : une campagne = un objectif petit (un fichier, 1500 à 4000 caractères) que le juge peut vérifier mécaniquement ; le juge normalise le texte avant de comparer (String.prototype.normalize('NFC'), casse ignorée, apostrophes et espaces insécables unifiés) et accepte un titre dès que le mot-clé y figure, sinon il refuse pour un accent ce que le modèle a bien écrit ; le juge imprime ce qui manque en termes que le petit modèle peut corriger ; le petit modèle ne sait pas éditer un gros fichier, il sait créer un fichier neuf ; le juge ne croit jamais une déclaration ; ne répète pas une campagne déjà réussie ; si la dernière a échoué, change l'angle (plus petit, plus précis) ; pas d'emojis.
 
 === ÉTAT ===
 ${contexte}`
@@ -121,6 +121,14 @@ function construireContexte() {
   }
   const derniers = journal().filter((l) => l.tick === 'décision' || l.tick === 'campagne terminée').slice(-6)
   parts.push('# Dernières campagnes (journal orchestrateur)\n' + derniers.map((l) => JSON.stringify({ at: l.at, tick: l.tick, titre: l.titre, decision: l.decision, stop: l.stop, why: l.why, fichiers: l.fichiers })).join('\n'))
+  // Ce que le juge a dit aux derniers tours de la dernière campagne : c'est ce qui permet à
+  // opus d'écrire un juge qui ne refuse pas pour un détail (titre, encodage) ce que le petit
+  // modèle a bien produit — mesuré le 2026-10-18 : 9 tours refusés sur « section manquante :
+  // ## Électricité » alors que le fichier existait.
+  try {
+    const l = readFileSync(join(DIR, 'campagne.jsonl'), 'utf8').trim().split('\n').slice(-3).map((x) => JSON.parse(x))
+    parts.push('# Derniers tours de la dernière campagne (verdicts du juge)\n' + l.map((x) => JSON.stringify({ iteration: x.iteration, judgeExit: x.judgeExit, aBouge: x.aBouge, jugeDit: String(x.jugeDit ?? '').slice(0, 300), workerDit: String(x.workerDit ?? '').slice(0, 200), stop: x.stop, why: x.why })).join('\n'))
+  } catch {}
   try { parts.push('# Arborescence des fichiers récents\n' + execSync('git log --name-only --pretty=format: -8', { cwd: CIBLE, encoding: 'utf8', shell: true }).split('\n').filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, 40).join('\n')) } catch {}
   return parts.join('\n\n').slice(0, conf.maxCaracteresContexte)
 }
