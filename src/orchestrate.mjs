@@ -20,6 +20,7 @@ import { spawn, spawnSync, execSync } from 'node:child_process'
 import { readFileSync, writeFileSync, mkdirSync, existsSync, appendFileSync, rmSync, openSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { tmpdir } from 'node:os'
 
 const ICI = dirname(fileURLToPath(import.meta.url))
 const CIBLE = resolve(process.argv[2] ?? '.')
@@ -75,8 +76,14 @@ const t0 = Date.now()
 // Pas de `--bare` ici : en bare, le CLI n'utilise que ANTHROPIC_API_KEY et ignore l'abonnement
 // (OAuth) — l'orchestrateur tourne sur l'abonnement d'Oscar, pas sur une clé. Il lit donc la
 // chaîne CLAUDE.md du dépôt cible : garder ces fichiers courts dans un dépôt orchestré.
+// Le CLI charge la chaîne CLAUDE.md du dossier courant et de ses parents : lancé dans le dépôt
+// cible, opus relisait ~480 k tokens de cache par décision (mesuré le 2026-10-18). L'état est
+// inliné dans la consigne, opus n'a rien à lire sur disque : on l'appelle depuis un dossier
+// neutre hors de tout dépôt, il ne reste que le CLAUDE.md global de l'utilisateur.
+const NEUTRE = join(tmpdir(), 'free-workers-orchestrate')
+mkdirSync(NEUTRE, { recursive: true })
 const r = spawnSync(resoudreClaude(), ['-p', consigne, '--model', conf.modele, '--output-format', 'json', '--dangerously-skip-permissions'],
-  { cwd: CIBLE, encoding: 'utf8', timeout: 300000, maxBuffer: 20 * 1024 * 1024, windowsHide: true })
+  { cwd: NEUTRE, encoding: 'utf8', timeout: 300000, maxBuffer: 20 * 1024 * 1024, windowsHide: true })
 let sortie, usage = null, isError = false
 try { const j = JSON.parse(r.stdout); sortie = j.result ?? ''; usage = j.usage ?? null; isError = !!j.is_error; if (usage) usage = { in: usage.input_tokens, cache_read: usage.cache_read_input_tokens, cache_write: usage.cache_creation_input_tokens, out: usage.output_tokens, cost_usd: j.total_cost_usd } } catch { sortie = r.stdout ?? '' }
 if (r.status !== 0 || isError) { note({ tick: 'décision', erreur: (sortie || r.stderr || '').slice(0, 500), usage, dureeMs: Date.now() - t0 }); process.exit(1) }
