@@ -321,3 +321,11 @@ Tour 3 : le modèle a passé `C:\dev\…\theorie\sections\05-pouvoir.md` à l'ou
 du worktree sous un nom où les antislashs ont disparu (`Cdevclaude…05-pouvoir.md`), donc hors `writePaths` → code 8,
 alors que le contenu était bon. Contournement : la consigne exige un chemin relatif. À faire : normaliser le chemin
 détecté avant de juger le périmètre, ou signaler « chemin absolu aplati » plutôt que « fuite ».
+
+## Sous tâche planifiée Windows, `sh` n'existe pas : une sonde ou un juge en shell POSIX tue la campagne (code 6) [2026-10-18]
+
+Orchestrateur lancé par `schtasks` (environnement cmd.exe, PATH sans Git Bash) : `probe: "sh scripts/sonde-proxy.sh"` →
+« 'sh' n'est pas reconnu », sonde en échec, aucune campagne ne démarre, et le tick suivant relance une décision opus pour
+rien. Même risque pour tout `judge` écrit en shell. Règle : sonde et juge en **Node** (`node scripts/x.mjs`) quand la
+campagne peut être lancée hors d'un terminal Git Bash. L'orchestrateur a maintenant `node scripts/sonde-proxy.mjs` par
+défaut. À faire : la sonde par défaut de `run.mjs` elle-même en Node sans dépendance NIM (voir entrée précédente).

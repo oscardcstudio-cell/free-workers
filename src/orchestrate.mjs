@@ -88,10 +88,17 @@ note({ tick: 'décision', decision: decision.decision, titre: decision.titre, po
 if (decision.decision !== 'campagne') process.exit(0)
 
 // 4. Écrire le juge et le spec, lancer free-workers détaché, retenir son pid. Fin du tick.
-writeFileSync(join(DIR, 'juge.mjs'), decision.juge)
-const spec = { ...decision.spec, judge: 'node .orchestrateur/juge.mjs', judgeFiles: ['.orchestrateur/juge.mjs'], writePaths: conf.writePaths.length ? conf.writePaths : decision.spec.writePaths, log: '.orchestrateur/campagne.jsonl', probe: conf.probe ?? 'sh scripts/sonde-proxy.sh' }
+// Le juge et le spec sont COMMITÉS avant le lancement : en `isolate`, free-workers travaille dans
+// un worktree créé depuis HEAD, donc un juge non suivi par git n'y existe pas (mesuré le 2026-10-18,
+// « judgeFiles: … introuvable »). D'où un chemin suivi, pas le dossier .orchestrateur/ ignoré.
+const JUGE = 'scripts/juge-orchestre.mjs'
+mkdirSync(join(CIBLE, 'scripts'), { recursive: true })
+writeFileSync(join(CIBLE, JUGE), decision.juge)
+const spec = { ...decision.spec, judge: 'node ' + JUGE, judgeFiles: [JUGE], writePaths: conf.writePaths.length ? conf.writePaths : decision.spec.writePaths, log: '.orchestrateur/campagne.jsonl', probe: conf.probe ?? 'node scripts/sonde-proxy.mjs' }
 writeFileSync(join(CIBLE, '.free-workers.json'), JSON.stringify(spec, null, 2))
-execSync('git add .orchestrateur/juge.mjs .free-workers.json && git commit -q -m "orchestrateur: ' + String(decision.titre).replace(/"/g, '') + '" || true', { cwd: CIBLE, stdio: 'ignore', shell: true })
+spawnSync('git', ['add', JUGE, '.free-workers.json'], { cwd: CIBLE, stdio: 'ignore' })
+const c2 = spawnSync('git', ['commit', '-q', '-m', 'orchestrateur: ' + String(decision.titre).replace(/"/g, '')], { cwd: CIBLE, encoding: 'utf8' })
+if (c2.status !== 0 && !/nothing to commit/.test(c2.stdout + c2.stderr)) { note({ tick: 'erreur', ou: 'commit du juge', detail: (c2.stderr || c2.stdout).slice(0, 300) }); process.exit(1) }
 const out = openLog()
 const enfant = spawn(process.execPath, [join(ICI, 'run.mjs')], { cwd: CIBLE, detached: true, stdio: ['ignore', out, out], windowsHide: true })
 enfant.unref()
