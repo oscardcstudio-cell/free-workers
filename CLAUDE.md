@@ -1,3 +1,5 @@
+> Hiérarchie : hérite de C:\dev\claude\CLAUDE.md et C:\dev\claude\oscardcstudio\CLAUDE.md
+
 # CLAUDE.md — free-workers
 
 Boucle d'exécution autonome sur tokens gratuits, juge scripté. Ce fichier = règles pour
