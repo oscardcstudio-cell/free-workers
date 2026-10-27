@@ -329,3 +329,15 @@ Orchestrateur lancé par `schtasks` (environnement cmd.exe, PATH sans Git Bash) 
 rien. Même risque pour tout `judge` écrit en shell. Règle : sonde et juge en **Node** (`node scripts/x.mjs`) quand la
 campagne peut être lancée hors d'un terminal Git Bash. L'orchestrateur a maintenant `node scripts/sonde-proxy.mjs` par
 défaut. À faire : la sonde par défaut de `run.mjs` elle-même en Node sans dépendance NIM (voir entrée précédente).
+
+## Améliorations captées en usage (drain manuel 2026-10-27)
+
+- [ ] [free-workers] normaliser Unicode dans juges de comparaison, valider chemins relatifs au démarrage (capté 2026-10-18 ×6, projet _fw-after-you, free-workers, free-workers-orchestrate)
+- [ ] [free-workers] documenter l'anti-pattern « appeler depuis CLAUDE.md local » (cache explosif) (capté 2026-10-18 ×4, projet _fw-after-you, free-workers, free-workers-orchestrate)
+- [ ] [free-workers] ajouter support MCP (backlog, critique pour intégration Unreal) (capté 2026-10-09 ×2, projet paranoiac, philo-runner)
+- [ ] [free-workers] juge versionné par défaut (pas script manuel) (capté 2026-10-18 ×2, projet _fw-after-you)
+- [ ] [free-workers] sonde Node marche sous tâche Windows schedulée (capté 2026-10-18 ×2, projet _fw-after-you)
+- [ ] [free-workers] `.orchestrateur/` auto-ignoré ou opacity clarifiée (capté 2026-10-18 ×2, projet _fw-after-you)
+- [ ] [free-workers] une section = fichier neuf (pas édition), 30 min/tour, lectures ciblées (capté 2026-10-17, projet _fw-after-you)
+- [ ] [free-workers] clarifier périmètre du worker gratuit = écriture fichier neuf, jamais édition partagée (capté 2026-10-17, projet _fw-after-you)
+- [ ] [free-workers] juge versionné par défaut (pas manuel) + sonde Windows-compatible + `.orchestrateur/` auto-ignoré (capté 2026-10-18, projet _fw-after-you)
