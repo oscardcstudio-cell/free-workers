@@ -57,6 +57,12 @@ if (existsSync(PID)) {
   rapatrier()
 }
 
+// 1 ter. Le dépôt cible est un clone dédié : sans pull, ce qu'Oscar change dans le dépôt vivant
+// (programme, notes) n'arrive jamais ici, l'empreinte ne bouge pas et la mission reste « fini »
+// pour toujours (constaté le 2026-10-28 : dix jours de ticks à vide, clone en retard de 3 commits).
+const pull = spawnSync('git', ['pull', '--ff-only', '-q'], { cwd: CIBLE, encoding: 'utf8' })
+if (pull.status !== 0) note({ tick: 'pull impossible', detail: (pull.stderr || pull.stdout || '').slice(0, 200) })
+
 // 1 bis. Mission déjà déclarée « fini » et rien n'a changé depuis (config + fichiers de mission) :
 // on n'appelle pas opus pour l'entendre le redire — un tick toutes les 10 min ferait 144 appels
 // par jour pour rien. Le hash change dès qu'Oscar touche la mission ou le programme.
