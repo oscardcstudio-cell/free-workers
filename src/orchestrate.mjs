@@ -32,6 +32,12 @@ const PID = join(DIR, 'campagne.pid')
 const ETAT = join(DIR, 'ETAT.md')
 const RUN_LOG = join(DIR, 'campagne.log')
 
+// 0. Le dépôt cible est un clone dédié : sans pull, ce qu'Oscar change dans le dépôt vivant
+// (mission, programme, notes) n'arrive jamais ici, l'empreinte ne bouge pas et la mission reste
+// « fini » pour toujours (constaté le 2026-10-28 : dix jours de ticks à vide, clone en retard de
+// 3 commits). Le pull passe AVANT la lecture de la config, sinon opus décide sur l'ancienne mission.
+const pull = spawnSync('git', ['pull', '--ff-only', '-q'], { cwd: CIBLE, encoding: 'utf8' })
+
 if (!existsSync(CONF_PATH)) {
   console.error(`orchestrate : ${CONF_PATH} introuvable.\n\nExemple :\n` + JSON.stringify({
     mission: 'Consolider la théorie du projet, un fichier par campagne.',
@@ -47,6 +53,7 @@ mkdirSync(DIR, { recursive: true })
 
 const note = (o) => { const l = { at: new Date().toISOString(), ...o }; appendFileSync(JOURNAL, JSON.stringify(l) + '\n'); console.log(JSON.stringify(l)) }
 const journal = () => existsSync(JOURNAL) ? readFileSync(JOURNAL, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []
+if (pull.status !== 0) note({ tick: 'pull impossible', detail: (pull.stderr || pull.stdout || '').slice(0, 200) })
 const vivant = (pid) => { try { process.kill(pid, 0); return true } catch { return false } }
 
 // 1. Une campagne tourne ? Alors rien à décider : zéro token, on sort.
@@ -56,12 +63,6 @@ if (existsSync(PID)) {
   rmSync(PID)
   rapatrier()
 }
-
-// 1 ter. Le dépôt cible est un clone dédié : sans pull, ce qu'Oscar change dans le dépôt vivant
-// (programme, notes) n'arrive jamais ici, l'empreinte ne bouge pas et la mission reste « fini »
-// pour toujours (constaté le 2026-10-28 : dix jours de ticks à vide, clone en retard de 3 commits).
-const pull = spawnSync('git', ['pull', '--ff-only', '-q'], { cwd: CIBLE, encoding: 'utf8' })
-if (pull.status !== 0) note({ tick: 'pull impossible', detail: (pull.stderr || pull.stdout || '').slice(0, 200) })
 
 // 1 bis. Mission déjà déclarée « fini » et rien n'a changé depuis (config + fichiers de mission) :
 // on n'appelle pas opus pour l'entendre le redire — un tick toutes les 10 min ferait 144 appels
