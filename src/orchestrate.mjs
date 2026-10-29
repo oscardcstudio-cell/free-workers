@@ -150,6 +150,9 @@ note({ tick: 'campagne lancée', pid: enfant.pid, titre: decision.titre })
 // ---------------------------------------------------------------------------
 function construireContexte() {
   const parts = [`# Mission\n${conf.mission}`]
+  // Sans cette ligne, opus déduisait la panne des campagnes passées et répondait « fini » alors que
+  // le proxy venait de redémarrer (2026-10-29 05:36).
+  parts.push(`# Proxy gratuit, sondé à l'instant\n${proxyRepond ? 'répond : les arrêts « sonde de disponibilité » passés sont des pannes réparées, pas un état actuel.' : 'ne répond pas.'}`)
   for (const f of conf.fichiersMission) {
     const p = join(CIBLE, f)
     if (existsSync(p)) parts.push(`# ${f}\n` + readFileSync(p, 'utf8').slice(0, 4000))
