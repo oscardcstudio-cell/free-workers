@@ -99,7 +99,7 @@ if (decisionsDuJour >= conf.maxDecisionsParJour) { note({ tick: 'plafond journal
 const contexte = construireContexte()
 writeFileSync(ETAT, contexte)
 const consigne = `Tu es l'orchestrateur d'un programme autonome (projet dans ${CIBLE}). Tu ne fais RIEN toi-même : tu décides de la PROCHAINE campagne free-workers, exécutée par un petit modèle gratuit avec un juge shell. Lis l'état ci-dessous, puis réponds UNIQUEMENT par un bloc JSON (rien avant, rien après) de cette forme :
-{"decision":"campagne","titre":"<5 mots>","pourquoi":"<1 phrase>","spec":{"prompt":"<consigne pour le petit modèle : UNE action, un fichier neuf, chemin relatif, critères mesurables>","judge":"node .orchestrateur/juge.mjs","judgeFiles":[".orchestrateur/juge.mjs"],"writePaths":${JSON.stringify(conf.writePaths)},"mode":"objective","maxIterations":12,"maxConsecutiveFailures":12,"maxIdleIterations":3,"isolate":true,"timeoutSeconds":900},"juge":"<contenu complet de juge.mjs : Node stdlib, relit le disque, exit 0 seulement si l'objectif est atteint, imprime ce qui manque sinon>"}
+{"decision":"campagne","titre":"<5 mots>","pourquoi":"<1 phrase>","spec":{"prompt":"<consigne pour le petit modèle : UNE action, un fichier neuf, chemin relatif, critères mesurables>","judge":"node .orchestrateur/juge.mjs","judgeFiles":[".orchestrateur/juge.mjs"],"writePaths":${conf.writePaths.length ? JSON.stringify(conf.writePaths) : '["<chemins relatifs exacts des seuls fichiers que la campagne a le droit d\'écrire>"]'},"mode":"objective","maxIterations":12,"maxConsecutiveFailures":12,"maxIdleIterations":3,"isolate":true,"timeoutSeconds":900},"juge":"<contenu complet de juge.mjs : Node stdlib, relit le disque, exit 0 seulement si l'objectif est atteint, imprime ce qui manque sinon>"}
 ou {"decision":"fini","pourquoi":"<1 phrase>"} si la mission est accomplie ou bloquée par une question humaine.
 Le temps ne compte pas, la qualité oui (consigne d'Oscar) : préfère une campagne qui RELIT et AMÉLIORE un fichier déjà produit (le juge compare l'ancien et le nouveau : plus de citations exactes, moins d'affirmations sans source, une objection traitée de plus) à une nouvelle production ; donne aux campagnes jusqu'à 30 tours ; un juge exigeant vaut mieux qu'un juge pressé.
 Règles : une campagne = un objectif petit (un fichier, 1500 à 4000 caractères) que le juge peut vérifier mécaniquement ; le juge normalise le texte avant de comparer (String.prototype.normalize('NFC'), casse ignorée, apostrophes et espaces insécables unifiés) et accepte un titre dès que le mot-clé y figure, sinon il refuse pour un accent ce que le modèle a bien écrit ; le juge imprime ce qui manque en termes que le petit modèle peut corriger ; le petit modèle ne sait pas éditer un gros fichier, il sait créer un fichier neuf ; le juge ne croit jamais une déclaration ; ne répète pas une campagne déjà réussie ; si la dernière a échoué, change l'angle (plus petit, plus précis) ; pas d'emojis.
@@ -133,16 +133,23 @@ if (decision.decision !== 'campagne') process.exit(0)
 // Le juge et le spec sont COMMITÉS avant le lancement : en `isolate`, free-workers travaille dans
 // un worktree créé depuis HEAD, donc un juge non suivi par git n'y existe pas (mesuré le 2026-10-18,
 // « judgeFiles: … introuvable »). D'où un chemin suivi, pas le dossier .orchestrateur/ ignoré.
-const JUGE = 'scripts/juge-orchestre.mjs'
-mkdirSync(join(CIBLE, 'scripts'), { recursive: true })
-writeFileSync(join(CIBLE, JUGE), decision.juge)
+// `horsDepot` (dépôts d'Oscar orchestrés depuis un clone) : juge et spec restent dans .orchestrateur/
+// (exclu par .git/info/exclude), chemin absolu, rien n'est commité. Seul le commit de l'exécutant,
+// fusionné après verdict du juge, part vers le dépôt d'origine.
+const JUGE = conf.horsDepot ? join(DIR, 'juge.mjs').replace(/\\/g, '/') : 'scripts/juge-orchestre.mjs'
+const SPEC = conf.horsDepot ? join(DIR, 'spec.json') : join(CIBLE, '.free-workers.json')
+if (!conf.horsDepot) mkdirSync(join(CIBLE, 'scripts'), { recursive: true })
+writeFileSync(conf.horsDepot ? JUGE : join(CIBLE, JUGE), decision.juge)
 const spec = { ...decision.spec, judge: 'node ' + JUGE, judgeFiles: [JUGE], writePaths: conf.writePaths.length ? conf.writePaths : decision.spec.writePaths, log: '.orchestrateur/campagne.jsonl', probe: conf.probe ?? 'node scripts/sonde-proxy.mjs' }
-writeFileSync(join(CIBLE, '.free-workers.json'), JSON.stringify(spec, null, 2))
-spawnSync('git', ['add', JUGE, '.free-workers.json'], { cwd: CIBLE, stdio: 'ignore' })
-const c2 = spawnSync('git', ['commit', '-q', '-m', 'orchestrateur: ' + String(decision.titre).replace(/"/g, '')], { cwd: CIBLE, encoding: 'utf8' })
-if (c2.status !== 0 && !/nothing to commit/.test(c2.stdout + c2.stderr)) { note({ tick: 'erreur', ou: 'commit du juge', detail: (c2.stderr || c2.stdout).slice(0, 300) }); process.exit(1) }
+if (conf.horsDepot && !(spec.writePaths?.length)) { note({ tick: 'erreur', ou: 'spec', detail: 'campagne sans writePaths refusée sur un dépôt d\'Oscar' }); process.exit(1) }
+writeFileSync(SPEC, JSON.stringify(spec, null, 2))
+if (!conf.horsDepot) {
+  spawnSync('git', ['add', JUGE, '.free-workers.json'], { cwd: CIBLE, stdio: 'ignore' })
+  const c2 = spawnSync('git', ['commit', '-q', '-m', 'orchestrateur: ' + String(decision.titre).replace(/"/g, '')], { cwd: CIBLE, encoding: 'utf8' })
+  if (c2.status !== 0 && !/nothing to commit/.test(c2.stdout + c2.stderr)) { note({ tick: 'erreur', ou: 'commit du juge', detail: (c2.stderr || c2.stdout).slice(0, 300) }); process.exit(1) }
+}
 const out = openLog()
-const enfant = spawn(process.execPath, [join(ICI, 'run.mjs')], { cwd: CIBLE, detached: true, stdio: ['ignore', out, out], windowsHide: true })
+const enfant = spawn(process.execPath, [join(ICI, 'run.mjs'), SPEC], { cwd: CIBLE, detached: true, stdio: ['ignore', out, out], windowsHide: true })
 enfant.unref()
 writeFileSync(PID, String(enfant.pid))
 note({ tick: 'campagne lancée', pid: enfant.pid, titre: decision.titre })
@@ -155,7 +162,7 @@ function construireContexte() {
   parts.push(`# Proxy gratuit, sondé à l'instant\n${proxyRepond ? 'répond : les arrêts « sonde de disponibilité » passés sont des pannes réparées, pas un état actuel.' : 'ne répond pas.'}`)
   for (const f of conf.fichiersMission) {
     const p = join(CIBLE, f)
-    if (existsSync(p)) parts.push(`# ${f}\n` + readFileSync(p, 'utf8').slice(0, 4000))
+    if (existsSync(p)) parts.push(`# ${f}\n` + readFileSync(p, 'utf8').slice(0, conf.maxCaracteresFichier ?? 4000))
   }
   const derniers = journal().filter((l) => l.tick === 'décision' || l.tick === 'campagne terminée').slice(-6)
   parts.push('# Dernières campagnes (journal orchestrateur)\n' + derniers.map((l) => JSON.stringify({ at: l.at, tick: l.tick, titre: l.titre, decision: l.decision, stop: l.stop, why: l.why, fichiers: l.fichiers })).join('\n'))
@@ -178,7 +185,9 @@ function rapatrier() {
   try { const l = readFileSync(camp, 'utf8').trim().split('\n'); derniere = JSON.parse(l[l.length - 1]) } catch {}
   let fichiers = []
   const branche = derniere.branche ?? derniere.branch
-  if (branche) {
+  // Seule une campagne que le juge a validée se fusionne (run.mjs ne donne sa branche qu'à ce cas,
+  // mais la règle d'Oscar est explicite : rien n'arrive dans ses dépôts sans passer le juge).
+  if (branche && derniere.stop === 'objectif atteint') {
     try {
       execSync(`git merge --no-edit ${branche}`, { cwd: CIBLE, stdio: 'ignore', shell: true })
       fichiers = execSync('git diff --name-only HEAD~1 HEAD', { cwd: CIBLE, encoding: 'utf8', shell: true }).trim().split('\n').filter(Boolean)
