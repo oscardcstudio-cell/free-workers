@@ -36,7 +36,10 @@ const RUN_LOG = join(DIR, 'campagne.log')
 // (mission, programme, notes) n'arrive jamais ici, l'empreinte ne bouge pas et la mission reste
 // « fini » pour toujours (constaté le 2026-10-28 : dix jours de ticks à vide, clone en retard de
 // 3 commits). Le pull passe AVANT la lecture de la config, sinon opus décide sur l'ancienne mission.
-const pull = spawnSync('git', ['pull', '--ff-only', '-q'], { cwd: CIBLE, encoding: 'utf8' })
+// Rebase et pas ff-only : le tick commite lui-même sa config de campagne dans le clone, et un
+// ff-only refusait alors tout pull dès qu'Oscar poussait (2026-10-29 : clone 1 en avance, 13 en retard).
+const pull = spawnSync('git', ['pull', '--rebase', '-q'], { cwd: CIBLE, encoding: 'utf8' })
+if (pull.status !== 0) spawnSync('git', ['rebase', '--abort'], { cwd: CIBLE })
 
 if (!existsSync(CONF_PATH)) {
   console.error(`orchestrate : ${CONF_PATH} introuvable.\n\nExemple :\n` + JSON.stringify({
@@ -69,7 +72,23 @@ if (existsSync(PID)) {
 // par jour pour rien. Le hash change dès qu'Oscar touche la mission ou le programme.
 const empreinteMission = createHash('sha1').update(readFileSync(CONF_PATH, 'utf8') + conf.fichiersMission.map((f) => { try { return readFileSync(join(CIBLE, f), 'utf8') } catch { return '' } }).join('\n')).digest('hex').slice(0, 12)
 const derniereDecision = journal().filter((l) => l.tick === 'décision').at(-1)
-if (derniereDecision?.decision === 'fini' && derniereDecision.empreinteMission === empreinteMission) { note({ tick: 'mission accomplie, en attente d\'une nouvelle mission', empreinteMission }); process.exit(0) }
+// Le proxy gratuit (fcc-server) ne démarre pas avec la machine : éteint, toute campagne meurt à la
+// sonde et opus répond « fini » (2026-10-28). Le tick le rallume, et un « fini » posé pendant la
+// panne ne bloque plus une fois le proxy revenu.
+const SONDE = conf.probe ?? 'node scripts/sonde-proxy.mjs'
+const proxyOk = () => spawnSync(SONDE, { cwd: CIBLE, shell: true }).status === 0
+let proxyRepond = proxyOk()
+if (!proxyRepond && process.platform === 'win32') {
+  // Par sa propre tâche planifiée : un process lancé d'ici meurt avec la tâche du tick (constaté
+  // le 2026-10-29). Tâche absente → scripts/register-fcc-server.ps1.
+  if (spawnSync('schtasks', ['/Run', '/TN', 'FccServer'], { stdio: 'ignore' }).status === 0) {
+    note({ tick: 'proxy éteint, fcc-server relancé' })
+    await new Promise((r) => setTimeout(r, 15000))
+    proxyRepond = proxyOk()
+  }
+}
+const finiPendantPanne = derniereDecision?.decision === 'fini' && proxyRepond && journal().filter((l) => l.tick === 'campagne terminée').at(-1)?.stop === 'sonde de disponibilité'
+if (derniereDecision?.decision === 'fini' && derniereDecision.empreinteMission === empreinteMission && !finiPendantPanne) { note({ tick: 'mission accomplie, en attente d\'une nouvelle mission', empreinteMission }); process.exit(0) }
 
 // 2. Plafond journalier de décisions (chaque décision = un appel opus).
 const aujourdhui = new Date().toISOString().slice(0, 10)

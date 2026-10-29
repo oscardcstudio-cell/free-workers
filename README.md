@@ -308,6 +308,12 @@ installé globalement** sur la machine d'Oscar (`uv tool install`, config `~/.fc
 pas une construction maison. Il expose une API Anthropic sur `127.0.0.1:8082` et route vers
 NVIDIA NIM, OpenRouter et consorts. Démarrage : `fcc-server`.
 
+Sur la machine d'Oscar, le proxy tourne en tâche planifiée `FccServer` (ouverture de session,
+[`scripts/register-fcc-server.ps1`](scripts/register-fcc-server.ps1)) via
+[`scripts/fcc-server.cmd`](scripts/fcc-server.cmd), et le tick de l'orchestrateur la relance si la
+sonde échoue. fcc a été installé depuis l'app Claude desktop (paquet MSIX) : son venv vit dans
+`Packages\Claude_*\LocalCache\Roaming`, invisible hors de l'app, d'où ce lanceur.
+
 **Ne jamais déclarer l'abonnement Claude comme fournisseur** dans un routeur de ce genre :
 des comptes Teams et Max ont été bannis pour ça.
 
