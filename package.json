@@ -10,7 +10,7 @@
     "free-workers-orchestrate": "src/orchestrate.mjs"
   },
   "scripts": {
-    "test": "node test/seal.test.mjs && node test/isolate.test.mjs && node test/isolate-leak.test.mjs && node test/probe-gate.test.mjs && node test/unjudged.test.mjs && node test/write-perimeter.test.mjs && node test/verdict-stamp.test.mjs && node test/ignore-claude-dirs.test.mjs && node test/probe-env.test.mjs",
+    "test": "node test/seal.test.mjs && node test/isolate.test.mjs && node test/isolate-leak.test.mjs && node test/leak-recover.test.mjs && node test/probe-gate.test.mjs && node test/unjudged.test.mjs && node test/write-perimeter.test.mjs && node test/verdict-stamp.test.mjs && node test/ignore-claude-dirs.test.mjs && node test/probe-env.test.mjs",
     "models": "node src/models.mjs",
     "probe": "node src/probe.mjs"
   },

@@ -140,7 +140,7 @@ const JUGE = conf.horsDepot ? join(DIR, 'juge.mjs').replace(/\\/g, '/') : 'scrip
 const SPEC = conf.horsDepot ? join(DIR, 'spec.json') : join(CIBLE, '.free-workers.json')
 if (!conf.horsDepot) mkdirSync(join(CIBLE, 'scripts'), { recursive: true })
 writeFileSync(conf.horsDepot ? JUGE : join(CIBLE, JUGE), decision.juge)
-const spec = { ...decision.spec, judge: 'node ' + JUGE, judgeFiles: [JUGE], writePaths: conf.writePaths.length ? conf.writePaths : decision.spec.writePaths, log: '.orchestrateur/campagne.jsonl', probe: conf.probe ?? 'node scripts/sonde-proxy.mjs' }
+const spec = { ...decision.spec, judge: 'node ' + JUGE, judgeFiles: [JUGE], writePaths: conf.writePaths.length ? conf.writePaths : decision.spec.writePaths, log: conf.horsDepot ? join(DIR, 'campagne.jsonl') : '.orchestrateur/campagne.jsonl', probe: conf.probe ?? 'node scripts/sonde-proxy.mjs' }
 if (conf.horsDepot && !(spec.writePaths?.length)) { note({ tick: 'erreur', ou: 'spec', detail: 'campagne sans writePaths refusée sur un dépôt d\'Oscar' }); process.exit(1) }
 writeFileSync(SPEC, JSON.stringify(spec, null, 2))
 if (!conf.horsDepot) {

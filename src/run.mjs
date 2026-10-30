@@ -533,7 +533,31 @@ while (maxIterations === 0 || iteration < maxIterations) {
   // plutôt que de continuer sur un confinement qu'on n'a plus.
   if (isolate) {
     const actuel = statutDepot()
-    const fuite = [...actuel].filter((l) => !empreinteDepotDepart.has(l))
+    let fuite = [...actuel].filter((l) => !empreinteDepotDepart.has(l))
+    // Fuite récupérable : un fichier NEUF, dans le périmètre déclaré, écrit à la racine du dépôt au
+    // lieu du worktree. Cas dominant mesuré le 2026-10-29/30 (P1, P4, after-you : une campagne sur
+    // deux arrêtée ainsi, fichier pourtant juste). On le déplace dans le worktree et le juge tranche.
+    if (writePaths.length) {
+      const rapatries = []
+      fuite = fuite.filter((l) => {
+        const rel = l.slice(3).trim().replace(/^"|"$/g, '')
+        const src = resolve(racineDepot, rel)
+        if (!l.startsWith('??') || !existsSync(src)) return true
+        // git montre un dossier neuf en bloc (« ?? livre/ ») : on regarde chaque fichier dedans.
+        const fichiers = []
+        const lister = (p) => statSync(p).isDirectory() ? readdirSync(p).forEach((n) => lister(join(p, n))) : fichiers.push(relative(racineDepot, p).split('\\').join('/'))
+        lister(src)
+        if (!fichiers.length || !fichiers.every(dansLePerimetre)) return true
+        for (const f of fichiers) {
+          const dst = resolve(RACINE, f)
+          mkdirSync(dirname(dst), { recursive: true })
+          renameSync(resolve(racineDepot, f), dst)
+          rapatries.push(f)
+        }
+        return false
+      })
+      if (rapatries.length) note({ iteration, rapatrie: rapatries, why: 'écrit à la racine du dépôt, déplacé dans le worktree' })
+    }
     if (fuite.length) {
       note({
         iteration,
