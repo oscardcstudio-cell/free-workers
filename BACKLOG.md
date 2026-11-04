@@ -246,3 +246,29 @@ totale en juin 2026) ne s'applique pas ici : il n'a pas de juge scripté.
 - [ ] **Le juge doit pouvoir dire « je ne tranche pas encore » sans coûter un tour.** Mon juge refuse d'inscrire au journal une règle déjà jugée et rend le même code de sortie qu'un vrai refus. Un `maxUnjudged` existe pour le juge incapable de se prononcer ; il manque le cas symétrique : *l'exécutant n'a rien produit de neuf*. Aujourd'hui c'est au juge de le détecter, ce qui suppose qu'il tienne une mémoire des candidats — pas à sa charge. **Piste** : un code de sortie « rien de neuf à juger » distinct, que la boucle compte comme tour stérile.
 
 - [ ] **Le contrôle de périmètre compte les écritures du JUGE comme celles de l'exécutant.** Campagne du 2026-08-23, v0.6.0 : `writePaths: ["candidate/select.mjs"]`, et la boucle s'est arrêtée en code 8 sur `candidate/JOURNAL.md` — un fichier que **le juge** écrit à chaque verdict, jamais l'exécutant. Contournement immédiat : déclarer les sorties du juge dans `writePaths`, ce qui revient à autoriser l'exécutant à les écrire aussi, donc à affaiblir le périmètre pour une raison qui n'a rien à voir avec lui. Même classe que le garde anti-stérilité signalé plus haut : les deux confondent « le disque a bougé » avec « l'exécutant a agi ». **Piste commune aux deux** : prendre l'empreinte de l'espace de travail *avant* de lancer la commande de juge, et n'attribuer à l'exécutant que le delta antérieur.
+
+## Améliorations captées en usage (drain 2026-09-15)
+- [ ] [free-workers] documenter critère sélection (optimisé agentique seul) + gap classification + upgrade path vers sélecteur par use case (capté 2026-08-16, projet subvention_match)
+- [ ] [free-workers] juge scripté insuffisant pour valeur-fausse-crédible, besoin passe juge Claude indépendant post-extraction (capté 2026-08-17, projet subvention_match)
+- [ ] [free-workers] `maxConsecutiveFailures` config dangereuse pour campagnes multi-items (capté 2026-08-17, projet free-workers)
+- [ ] [free-workers] scrape stocke cache local seul, ne persiste rawText DB → risque intégrité, ajouter backup automatique (capté 2026-08-17, projet subvention_match)
+- [ ] [free-workers] tri pertinence posts + juge scripté (capacité demandée session précédente) (capté 2026-08-17, projet subvention_match)
+- [ ] [free-workers] capacité tri pertinence posts + juge scripté (demande en attente) (capté 2026-08-17, projet subvention_match)
+- [ ] [free-workers] grounding doit valider preuve du fait, pas juste existence citation (capté 2026-08-22, projet subvention_match)
+- [ ] [free-workers] probe.mjs devrait refuser démarrage si clé API gratuite manquante (exit 6) (capté 2026-08-22, projet free-workers)
+- [ ] [free-workers] probe.mjs devrait refuser démarrage si clé API gratuite manquante (exit 6, au lieu de blocage silencieux). (capté 2026-08-22, projet free-workers)
+- [ ] [free-workers] probe.mjs devrait refuser démarrage si clé API gratuite manquante (exit 6) (capté 2026-08-22, projet free-workers)
+- [ ] [fcc] intégrer Gemini/Groq/Cerebras au sélecteur ; documenter quels gratuits marchent vraiment vs faux positifs. (capté 2026-08-22, projet free-workers)
+- [ ] [`fcc`] exposer mode "meilleur benchmark" aux côtés de "premier qui répond" (sélecteur trop cautéleux) (capté 2026-08-22, projet free-workers)
+- [ ] [`fcc`] détecter modèles étiquetés gratuit/inaccessibles (401) et les exclure avant sonde initiale (économise tours inutiles) (capté 2026-08-22, projet free-workers)
+- [ ] [free-workers] UX confusion possible (utilisateur pense "scrape = travail IA") → clarifier scope = travail LLM seulement, pas HTTP (capté 2026-08-22, projet subvention_match)
+- [ ] [free-workers] catalogue modèles gratuits périme ~1 sem → besoin refresh/health-check auto (capté 2026-08-22, projet Auto_Polymarket)
+- [ ] [free-workers] archive des tentatives non implementee (capté 2026-08-22, projet Auto_Polymarket)
+- [ ] [free-workers] instrumenter tokens multi-jours (LangSmith candidate) (capté 2026-08-22, projet Auto_Polymarket)
+- [ ] [free-workers] ajouter archive tentatives + clarifier réintégration capacités génériques post-campagne (capté 2026-08-22, projet Auto_Polymarket)
+- [ ] [free-workers] archive des tentatives autonomes (zéro historique aujourd'hui) (capté 2026-08-22, projet Auto_Polymarket)
+- [ ] [free-workers] phase "ouverte" vs "exécution", juge scellé mécanique (capté 2026-08-22, projet Auto_Polymarket)
+- [ ] [free-workers] scan exclut `.claude/` + `.superpowers/`, test régression vérifie code sortie (capté 2026-09-13, projet upbeat-elgamal-32ac03)
+
+## Améliorations captées en usage (drain 2026-10-13)
+- [ ] [free-workers] hallucinations répétées (journal d'expériences à tenir) (capté 2026-10-12, projet _wt-10pct)
