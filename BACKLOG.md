@@ -272,3 +272,97 @@ totale en juin 2026) ne s'applique pas ici : il n'a pas de juge scripté.
 
 ## Améliorations captées en usage (drain 2026-10-13)
 - [ ] [free-workers] hallucinations répétées (journal d'expériences à tenir) (capté 2026-10-12, projet _wt-10pct)
+- [ ] **Pas de passage de serveurs MCP à l'exécutant.** Besoin exprimé le 2026-10-09 (projet paranoiac, Unreal Engine) : piloter l'éditeur Unreal via un MCP depuis une campagne free-workers. `claude -p` accepte `--mcp-config`, mais la boucle ne le transmet pas (aucune mention de MCP dans `src/`). Deux limites à lever avant que ça serve : un champ `mcpConfig` dans le spec, et un juge capable de lire l'état de l'éditeur (Remote Control / Python), car les `.uasset` sont binaires. À noter aussi : un MCP Unreal expose 150 à 400 outils, ce qui sature le contexte d'un modèle gratuit.
+
+## Installation de `fcc` sur une machine neuve : `uv tool install` échoue sur le lien Python [2026-10-17]
+
+Sur la tour (Windows 11, uv récent), `uv tool install git+https://github.com/alishahryar1/free-claude-code` échoue avec
+« Missing expected target directory for Python minor version link » alors que le CPython est bien téléchargé sous
+`%APPDATA%\uv\python\cpython-3.12.x-…`. Contournement : passer l'interpréteur en chemin absolu
+(`--python "%APPDATA%/uv/python/cpython-3.12.14-windows-x86_64-none/python.exe"`). Le README dit seulement
+« `uv tool install`, config `~/.fcc/.env` » : il manque la commande exacte d'installation, le nom du paquet, et ce
+contournement. À faire : §Le proxy du README → procédure d'installation complète + sonde `fcc-server --version`.
+
+## La sonde par défaut exige une clé NVIDIA NIM, même quand le proxy tourne sur un autre fournisseur [2026-10-17]
+
+`src/probe.mjs` lit `NVIDIA_NIM_API_KEY` dans `~/.fcc/.env` et s'arrête net (« absent ») si elle manque — alors que fcc était
+configuré et opérationnel sur OpenRouter seul (15 modèles `:free`, provider `open_router: ready`). La sonde mesure un
+fournisseur précis, pas « le proxy répond-il », ce que le README annonce pourtant comme son rôle. Contournement sur la
+campagne after-you : `"probe": "sh scripts/sonde-proxy.sh"` (un POST `/v1/messages` sur le proxy, exit 0 si HTTP 200).
+À faire : sonde par défaut = requête au proxy configuré dans le spec, et seulement en option la sonde NIM directe.
+
+## Le périmètre d'écriture impute à l'exécutant les écritures d'autres processus [2026-10-17]
+
+Campagne after-you, `isolate: false`, `writePaths: ["theorie/THEORIE.md"]` : arrêt code 8 au tour 1 pour
+`.beads/embeddeddolt/.../journal.idx` (base Dolt de beads, mise à jour par ses hooks git) et `notes/drive/.after-you.new`
+(fichier temporaire d'un script de veille qui tourne en parallèle). Aucune de ces écritures n'est de l'exécutant. Le
+contrôle compare l'arborescence avant/après le tour sans distinguer l'auteur, donc tout dépôt vivant (hooks, watchers,
+bases embarquées) déclenche un faux positif. Contournement : `isolate: true` (le worktree n'a ni la base ni le watcher).
+À faire : ignorer par défaut les chemins gitignorés et les dossiers `.beads/`, `.dolt/`, ou documenter noir sur blanc que
+`writePaths` exige un dépôt où rien d'autre n'écrit pendant la campagne.
+
+## Un 529 « Overloaded » du proxy n'est pas lu comme un quota : pas de descente d'échelle [2026-10-17]
+
+Campagne after-you, barreau `opus` câblé sur `nemotron-3-ultra-550b:free` (OpenRouter) : trois tours d'affilée avec
+`workerDit: "API Error: Repeated 529 Overloaded errors"`, `rateLimited: false`, `aBouge: false`, 3 s chacun — la boucle
+reste sur le même barreau au lieu de descendre vers `sonnet`/`haiku`. Le détecteur de quota ne reconnaît que le 429 ;
+le 529 (surcharge côté fournisseur, très fréquent sur les modèles gratuits populaires) passe pour un échec de
+l'exécutant. À faire : traiter 529 / « Overloaded » / « at capacity » comme `rateLimited: true` → barreau suivant.
+
+## La détection de « fuite de périmètre » arrête la campagne dès que l'orchestrateur touche le dépôt d'origine [2026-10-17]
+
+Même campagne, `isolate: true` : arrêt code 5 au tour 4 pour `M PLAN.md` dans le dépôt d'origine — une modification
+faite par Claude (l'orchestrateur), pas par l'exécutant. Sur un dépôt où l'orchestrateur, une tâche planifiée
+(`CassetteDaily` qui commit des journaux) ou un hook écrivent pendant la campagne, le worktree ne protège de rien :
+toute écriture d'autrui est imputée à l'exécutant. Contournement : lancer la campagne depuis un **clone séparé** du
+dépôt (`_fw-after-you`), que personne d'autre ne touche, et rapatrier les commits à la main. À documenter dans le
+README (§isolation) : « le dépôt d'origine doit être figé pendant la campagne, ou utiliser un clone dédié ».
+
+## `writePaths` refuse le fichier temporaire que l'outil Write de l'exécutant crée à côté de la cible [2026-10-17]
+
+Campagne after-you (clone dédié, `writePaths: ["theorie/THEORIE.md"]`) : arrêt code 8 au tour 1 pour
+`theorie/THEORIE.md.new` — le fichier temporaire d'écriture atomique de l'exécutant, pas une fuite. Le tour avait
+pourtant produit 14,6 Ko de `THEORIE.md` conforme au périmètre. Contournement : déclarer le dossier (`"theorie/"`).
+À faire : tolérer `<cible>.new` / `<cible>.tmp` / `<cible>~` pour toute cible déclarée, ou documenter que `writePaths`
+se déclare par dossier.
+
+## Chaque relance repart d'un worktree neuf : le travail des tours précédents est perdu si l'orchestrateur ne le rapatrie pas à la main [2026-10-17]
+
+Campagne after-you par sections : trois relances (codes 8, 5, 8 — tous des faux positifs du périmètre), trois worktrees
+`free-workers-<mots>` différents, et à chaque fois les fichiers produits (6 à 7 Ko par section) restaient dans l'ancien
+worktree non commité. Rapatriement manuel à chaque fois (`cp` vers la branche principale du clone + commit) avant de
+relancer. À faire : à l'arrêt (quel que soit le code), commiter l'état du worktree sur sa branche `free-workers/<nom>`
+et l'indiquer dans le journal ; au démarrage, proposer de repartir du dernier worktree de la même campagne.
+
+## TRAITÉ (2026-10-18, partiel) — Un exécutant qui écrit avec un chemin absolu Windows produit un nom de fichier aplati, hors périmètre [2026-10-17]
+
+Garantie obtenue : avant le contrôle de périmètre, `run.mjs` repère à la racine du worktree un fichier dont le nom aplati
+(`C:devclaude…theoriev204-droit.md`) contient un dossier déclaré dans `writePaths`, le déplace à l'emplacement visé
+(`theorie/v2/04-droit.md`) et journalise `info: 'chemin absolu aplati relocalisé'`. Non couvert : pas encore de test
+dédié (à écrire : `test/flattened-path.test.mjs`) ; le cas où le nom aplati ne contient aucun dossier déclaré reste
+un arrêt code 8. Reproduit 3 fois le 2026-10-17 avant correction.
+
+Tour 3 : le modèle a passé `C:\dev\…\theorie\sections\05-pouvoir.md` à l'outil Write ; le fichier est arrivé à la racine
+du worktree sous un nom où les antislashs ont disparu (`Cdevclaude…05-pouvoir.md`), donc hors `writePaths` → code 8,
+alors que le contenu était bon. Contournement : la consigne exige un chemin relatif. À faire : normaliser le chemin
+détecté avant de juger le périmètre, ou signaler « chemin absolu aplati » plutôt que « fuite ».
+
+## Sous tâche planifiée Windows, `sh` n'existe pas : une sonde ou un juge en shell POSIX tue la campagne (code 6) [2026-10-18]
+
+Orchestrateur lancé par `schtasks` (environnement cmd.exe, PATH sans Git Bash) : `probe: "sh scripts/sonde-proxy.sh"` →
+« 'sh' n'est pas reconnu », sonde en échec, aucune campagne ne démarre, et le tick suivant relance une décision opus pour
+rien. Même risque pour tout `judge` écrit en shell. Règle : sonde et juge en **Node** (`node scripts/x.mjs`) quand la
+campagne peut être lancée hors d'un terminal Git Bash. L'orchestrateur a maintenant `node scripts/sonde-proxy.mjs` par
+défaut. À faire : la sonde par défaut de `run.mjs` elle-même en Node sans dépendance NIM (voir entrée précédente).
+
+## Améliorations captées en usage (drain manuel 2026-10-27)
+
+- [ ] [free-workers] normaliser Unicode dans juges de comparaison, valider chemins relatifs au démarrage (capté 2026-10-18 ×6, projet _fw-after-you, free-workers, free-workers-orchestrate)
+- [ ] [free-workers] documenter l'anti-pattern « appeler depuis CLAUDE.md local » (cache explosif) (capté 2026-10-18 ×4, projet _fw-after-you, free-workers, free-workers-orchestrate)
+- [ ] [free-workers] ajouter support MCP (backlog, critique pour intégration Unreal) (capté 2026-10-09 ×2, projet paranoiac, philo-runner)
+- [ ] [free-workers] juge versionné par défaut (pas script manuel) (capté 2026-10-18 ×2, projet _fw-after-you)
+- [ ] [free-workers] sonde Node marche sous tâche Windows schedulée (capté 2026-10-18 ×2, projet _fw-after-you)
+- [ ] [free-workers] `.orchestrateur/` auto-ignoré ou opacity clarifiée (capté 2026-10-18 ×2, projet _fw-after-you)
+- [ ] [free-workers] une section = fichier neuf (pas édition), 30 min/tour, lectures ciblées (capté 2026-10-17, projet _fw-after-you)
+- [ ] [free-workers] clarifier périmètre du worker gratuit = écriture fichier neuf, jamais édition partagée (capté 2026-10-17, projet _fw-after-you)
+- [ ] [free-workers] juge versionné par défaut (pas manuel) + sonde Windows-compatible + `.orchestrateur/` auto-ignoré (capté 2026-10-18, projet _fw-after-you)

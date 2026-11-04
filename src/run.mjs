@@ -10,7 +10,7 @@
 // déclaration de l'exécutant.
 
 import { spawn, spawnSync } from 'node:child_process'
-import { readFileSync, appendFileSync, mkdirSync, existsSync, statSync, readdirSync } from 'node:fs'
+import { readFileSync, appendFileSync, mkdirSync, existsSync, statSync, readdirSync, renameSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { dirname, resolve, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -355,13 +355,33 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
   })
 }
 
+// Où est le vrai binaire `claude` ? Sans shell, Node ne résout que les `.exe` : sur une
+// machine où le CLI vient de npm (`claude.cmd` qui appelle
+// `node_modules/@anthropic-ai/claude-code/bin/claude.exe`), `spawn('claude')` rend
+// ENOENT (mesuré le 2026-10-17, campagne after-you). On cherche donc l'exe lui-même.
+// Surcharge possible : FREE_WORKERS_CLAUDE=<chemin complet de l'exécutable>.
+let CLAUDE_BIN = null
+function resoudreClaude() {
+  if (CLAUDE_BIN) return CLAUDE_BIN
+  if (process.env.FREE_WORKERS_CLAUDE) return (CLAUDE_BIN = process.env.FREE_WORKERS_CLAUDE)
+  if (process.platform === 'win32') {
+    const candidats = [
+      join(process.env.APPDATA ?? '', 'npm', 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe'),
+      join(process.env.USERPROFILE ?? '', '.local', 'bin', 'claude.exe'),
+    ]
+    const trouve = candidats.find((c) => c && existsSync(c))
+    if (trouve) return (CLAUDE_BIN = trouve)
+  }
+  return (CLAUDE_BIN = 'claude')
+}
+
 // Un tour d'exécutant : claude -p headless, routé vers le proxy gratuit.
 // Pas de flux interactif, pas d'historique — le contexte repart propre à chaque
 // tour, c'est ce qui empêche la boucle de dériver.
 function runWorker(model, consigne) {
   return new Promise((done) => {
     const child = spawn(
-      'claude',
+      resoudreClaude(),
       // `--bare` : pas de hooks, pas de CLAUDE.md auto-découverts, pas d'auto-memory,
       // et l'auth Anthropic se limite strictement à ANTHROPIC_API_KEY (OAuth jamais lu).
       // Sans lui, l'exécutant lancé dans un dépôt chargeait toute la chaîne CLAUDE.md
@@ -513,7 +533,31 @@ while (maxIterations === 0 || iteration < maxIterations) {
   // plutôt que de continuer sur un confinement qu'on n'a plus.
   if (isolate) {
     const actuel = statutDepot()
-    const fuite = [...actuel].filter((l) => !empreinteDepotDepart.has(l))
+    let fuite = [...actuel].filter((l) => !empreinteDepotDepart.has(l))
+    // Fuite récupérable : un fichier NEUF, dans le périmètre déclaré, écrit à la racine du dépôt au
+    // lieu du worktree. Cas dominant mesuré le 2026-10-29/30 (P1, P4, after-you : une campagne sur
+    // deux arrêtée ainsi, fichier pourtant juste). On le déplace dans le worktree et le juge tranche.
+    if (writePaths.length) {
+      const rapatries = []
+      fuite = fuite.filter((l) => {
+        const rel = l.slice(3).trim().replace(/^"|"$/g, '')
+        const src = resolve(racineDepot, rel)
+        if (!l.startsWith('??') || !existsSync(src)) return true
+        // git montre un dossier neuf en bloc (« ?? livre/ ») : on regarde chaque fichier dedans.
+        const fichiers = []
+        const lister = (p) => statSync(p).isDirectory() ? readdirSync(p).forEach((n) => lister(join(p, n))) : fichiers.push(relative(racineDepot, p).split('\\').join('/'))
+        lister(src)
+        if (!fichiers.length || !fichiers.every(dansLePerimetre)) return true
+        for (const f of fichiers) {
+          const dst = resolve(RACINE, f)
+          mkdirSync(dirname(dst), { recursive: true })
+          renameSync(resolve(racineDepot, f), dst)
+          rapatries.push(f)
+        }
+        return false
+      })
+      if (rapatries.length) note({ iteration, rapatrie: rapatries, why: 'écrit à la racine du dépôt, déplacé dans le worktree' })
+    }
     if (fuite.length) {
       note({
         iteration,
@@ -545,7 +589,27 @@ while (maxIterations === 0 || iteration < maxIterations) {
   // campagne écrit-elle là où elle a dit ? », et un juge qui va gratter ailleurs
   // que dans sa zone déclarée est un juge qu'on avait mal compris.
   if (writePaths.length) {
-    const hors = cheminsTouches(scanTour, scan).filter((p) => !dansLePerimetre(p))
+    // Chemin absolu aplati : sur Windows, un exécutant qui passe un chemin absolu (C:\dev\...\theorie\v2\04-droit.md)
+    // à son outil Write voit parfois le fichier atterrir à la RACINE sous un nom où les
+    // séparateurs ont disparu (« C:devclaude…theoriev204-droit.md »). Ce n'est pas une
+    // fuite : le contenu est bon, seul le nom est cassé. On le remet à la place visée
+    // quand elle se reconnaît (le nom aplati se termine par un dossier déclaré + un nom
+    // de fichier), et on le journalise — mesuré trois fois le 2026-10-17 (campagne after-you).
+    const aplatis = cheminsTouches(scanTour, scan).filter((p) => !p.includes('/') && !p.includes('\\') && /^C[^A-Za-z0-9]?dev/i.test(p))
+    for (const p of aplatis) {
+      const plat = (x) => x.replace(/[^A-Za-z0-9._-]/g, '').toLowerCase()
+      const cible = writePaths.map((w) => w.replace(/[\\/]+$/, '')).find((w) => plat(p).includes(plat(w)))
+      const m = cible && plat(p).match(new RegExp(plat(cible) + '([a-z0-9][a-z0-9._-]*)$', 'i'))
+      if (!m) continue
+      const dest = join(cible, m[1])
+      try {
+        mkdirSync(join(RACINE, cible), { recursive: true })
+        if (!existsSync(join(RACINE, dest))) renameSync(join(RACINE, p), join(RACINE, dest))
+        note({ iteration, info: 'chemin absolu aplati relocalisé', de: p, vers: dest })
+      } catch {}
+    }
+    const scanRelocalise = aplatis.length ? scanner() : scan
+    const hors = cheminsTouches(scanTour, scanRelocalise).filter((p) => !dansLePerimetre(p))
     if (hors.length) {
       note({
         iteration,
