@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "free_workers",
+  "project_id": "521cab3b-9d92-4cc5-a600-f6733d44f9bc"
+}
