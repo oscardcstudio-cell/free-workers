@@ -100,3 +100,6 @@ sens. Vérifier `usage.completion_tokens` contre la limite demandée avant tout 
   un manque constaté sur une campagne datée, avec la trace. Pas d'idée en l'air.
 - Le paquet est consommé en dépendance versionnée (`github:oscardcstudio-cell/free-workers#tag`).
   Bump `package.json` + tag avant qu'un projet consommateur puisse voir un correctif.
+
+## Tâches = Beads
+Les tâches restantes vivent dans Beads (`bd ready`, `bd list`), pas dans un fichier de notes. Une tâche finie : `bd close <id>`.
