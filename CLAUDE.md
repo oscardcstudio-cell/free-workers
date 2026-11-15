@@ -9,7 +9,7 @@ les frictions mesurées dans [`BACKLOG.md`](BACKLOG.md).
 ## Invariants (lire en premier, ne jamais négocier)
 
 - **Le CLI Claude orchestre, il n'exécute pas.** Il écrit le spec avant, lit le journal après.
-  Toute proposition qui le remet en exécutant est hors sujet — Oscar l'a énoncé neuf fois.
+  Toute proposition qui le remet en exécutant est hors sujet : c'est l'invariant de l'outil.
 - **Le juge n'est jamais un modèle.** C'est une commande shell dont l'exit code décide, et il
   vérifie un effet sur disque, pas une déclaration. Raison : historique documenté de modèles
   qui racontent avoir appelé un outil sans l'avoir fait.
@@ -25,19 +25,19 @@ les frictions mesurées dans [`BACKLOG.md`](BACKLOG.md).
 
 - `isolate: true` fixe le répertoire courant, **il ne confine pas les écritures** — un chemin
   absolu en sort, et `--dangerously-skip-permissions` (nécessaire en headless) exclut tout
-  gardien côté Claude Code. Corrigé le 2026-08-14 : détection (pas confinement) — le dépôt
+  gardien côté Claude Code. Réponse : détection, pas confinement — le dépôt
   d'origine est comparé à son empreinte de départ avant chaque verdict, écart = arrêt code 5.
   Détail et transcript dans [`BACKLOG.md`](BACKLOG.md).
 - L'isolation est **git seulement**. Un exécutant qui a `DATABASE_URL` écrit en prod et le juge
   ne le voit pas : il vérifie l'effet attendu, jamais l'absence d'effets non attendus. Réponse
-  partielle depuis le 2026-08-23 : `writePaths` déclare le périmètre **positif** d'écriture sur
+  partielle : `writePaths` déclare le périmètre **positif** d'écriture sur
   disque (sortie code 8). Ça ne couvre que le disque surveillé — un effet réseau ou base reste
   invisible. Une liste d'interdits ne remplacera jamais le périmètre positif : l'exécutant
   trouve une autre porte, c'est mesuré (incident Mecene 2026-08-14).
 - **Refusé n'est pas non-évalué.** Un juge qui dépasse son délai ou se fait tuer ne rend pas de
   verdict : le lire comme un échec compte une faute que l'exécutant n'a pas commise et lui
-  renvoie un message de plomberie comme correction à apporter. Séparé le 2026-08-23 (champ
-  `nonEvalue`, sortie code 7). Limite mesurée : sous `shell: true`, un juge dont le binaire est
+  renvoie un message de plomberie comme correction à apporter. Distingué par le champ
+  `nonEvalue` (sortie code 7). Limite mesurée : sous `shell: true`, un juge dont le binaire est
   introuvable ressort en `status 1` — indistinguable d'un refus honnête, le shell avale la
   distinction. Ne pas prétendre le détecter.
 - **Un verdict sans tampon ne prouve rien.** Chaque tour porte `etat`, l'empreinte de
@@ -49,10 +49,10 @@ les frictions mesurées dans [`BACKLOG.md`](BACKLOG.md).
 - Un worktree neuf n'est **jamais un dossier de confiance** ni pourvu de `node_modules` — les
   deux bloquent au premier tour et ressemblent à une incapacité du modèle.
 - Le catalogue de modèles gratuits **se périme en une semaine**. Un modèle câblé en dur est
-  mort avant la campagne suivante. Corrigé le 2026-08-14 : `run.mjs` appelle `src/probe.mjs`
+  mort avant la campagne suivante. `run.mjs` appelle `src/probe.mjs`
   avant le premier tour et refuse de démarrer si aucun modèle ne répond (code de sortie 6).
-- Un `Ctrl+C` reçu par le harnais pendant un tour tue maintenant l'exécutant (`taskkill /T
-  /F`), corrigé le 2026-08-14. Un kill EXTERNE du harnais lui-même (sans `/T`) reste hors
+- Un `Ctrl+C` reçu par le harnais pendant un tour tue l'exécutant (`taskkill /T
+  /F`). Un kill EXTERNE du harnais lui-même (sans `/T`) reste hors
   d'atteinte sans bac à sable natif — aucun code JS ne peut s'exécuter dans ce cas.
 
 ## Écrire une consigne pour un petit modèle
@@ -77,10 +77,7 @@ sens. Vérifier `usage.completion_tokens` contre la limite demandée avant tout 
 
 ## Travailler sur le code
 
-- `npm test` avant tout commit — `test/seal.test.mjs` (sceau), `test/isolate.test.mjs`,
-  `test/isolate-leak.test.mjs`, `test/probe-gate.test.mjs` (sonde préalable),
-  `test/unjudged.test.mjs` (juge non évaluable), `test/write-perimeter.test.mjs` (périmètre
-  d'écriture) et `test/verdict-stamp.test.mjs` (stérilité, tampon, troncature). Toute modif de
+- `npm test` avant tout commit (liste dans `scripts.test` de `package.json`). Toute modif de
   `src/run.mjs` qui touche le sceau, l'isolation, la sonde ou les codes de sortie exige un test
   qui échoue sans le correctif — vérifier ce point en stashant le correctif, pas en le supposant.
   **Et lire le résultat du stash comme un aiguillage, pas comme une formalité** : test rouge =
