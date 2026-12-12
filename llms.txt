@@ -1,0 +1,20 @@
+# free-workers
+
+> Boucle d'exécution autonome sur tokens gratuits, avec juge scripté et scellé. Le CLI Claude orchestre, il n'exécute pas.
+
+## Fichiers critiques
+- [CLAUDE.md](CLAUDE.md) — règles pour travailler sur l'outil (invariants, ce qui casse en vrai)
+- [README.md](README.md) — mode d'emploi, spec `.free-workers.json`, codes de sortie
+- [BACKLOG.md](BACKLOG.md) — frictions mesurées en usage réel, une entrée par manque constaté
+- [MEMORY.md](MEMORY.md) — décisions cumulées
+- src/run.mjs (747 lignes) — la boucle : exécutant headless, juge, sceau, isolation git, périmètre d'écriture, codes de sortie
+- src/probe.mjs — sonde de disponibilité des modèles, lancée avant le premier tour
+- src/models.mjs — catalogue et sélection des modèles gratuits
+- src/orchestrate.mjs — orchestrateur autonome (ticks planifiés) ; scripts/orchestrate-tick.cmd le lance, scripts/refresh-models.cmd rafraîchit le catalogue
+- test/*.test.mjs — tests de garde-fous (`npm test`)
+
+## Gotchas
+- Codes de sortie = contrat public (0 succès, 1 épuisé, 2 escalade, 3 sceau rompu, 4 stérile, 5 fuite de périmètre, 6 sonde en échec, 7 juge non évaluable, 8 périmètre d'écriture) : les changer casse les appelants.
+- Ne jamais déclarer l'abonnement Claude comme fournisseur du proxy (comptes bannis).
+- Un worktree neuf n'a ni dossier de confiance ni node_modules.
+- Aucune fusion automatique du travail d'une campagne vers la branche principale.

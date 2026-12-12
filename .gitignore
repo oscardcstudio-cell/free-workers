@@ -1,0 +1,19 @@
+.sandbox/
+.free-workers/
+.free-workers-refresh.log
+*.log
+.env
+.env.*
+!.env.example
+node_modules/
+.DS_Store
+Thumbs.db
+desktop.ini
+.playwright-mcp/
+
+# Beads / Dolt files (added by bd init)
+.dolt/
+*.db
+.beads-credential-key
+.beads/proxieddb/
+*.gate.lock*

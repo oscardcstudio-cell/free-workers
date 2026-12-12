@@ -1,0 +1,8 @@
+{
+  "prompt": "Écris les nombres 1 à 20 dans le fichier compteur.txt, un par ligne. Utilise Write.",
+  "judge": "node test/juge-compteur.mjs",
+  "mode": "objective",
+  "maxIterations": 12,
+  "maxConsecutiveFailures": 6,
+  "log": ".free-workers/journal.jsonl"
+}
