@@ -20,6 +20,7 @@ import { appendFileSync } from 'node:fs'
 import { analyserEtEcrire, FICHIER_PLAFONDS, JOURNAL } from './plafonds.mjs'
 import { REGLAGES_DEFAUT, PARALLELE_MAX, choisir, choisirVoie, apresFin, dansFenetre, prochaineOuverture } from './file.mjs'
 import { historique, statistiques, estimer } from './estimation.mjs'
+import { classer, QUOTAS } from './classement.mjs'
 
 const PORT = Number(process.env.ATELIER_PORT ?? 8090)
 const FCC = process.env.ATELIER_FCC ?? 'http://127.0.0.1:8082'
@@ -848,6 +849,9 @@ function consommation() {
 
 // Ce que veut dire l'erreur d'un fournisseur, et quoi faire (constaté le 2026-12-12).
 const CONSEILS = {
+  gemini: { 400: "Google dit que la clé n'est pas valide. Une vraie clé Gemini commence par « AIza » : crée-la sur aistudio.google.com/apikey (« Create API key »). Une clé qui commence par « AQ. » est un jeton temporaire qui expire.", 401: "Google refuse la clé : crée une clé « AIza… » sur aistudio.google.com/apikey." },
+  vercel: { 401: "Vercel refuse la clé : il faut une clé « AI Gateway » (vercel.com → ton équipe → AI Gateway → API Keys → Create key), pas un jeton de compte Vercel.", 403: "Vercel refuse ce modèle : seuls les modèles « Free Tier » sont couverts par les 5 $ offerts." },
+  zai_api: { 401: "Z.ai refuse la clé (« token expired or incorrect »). Crée une clé sur z.ai/manage-apikey/apikey-list (compte international Z.ai : une clé du site chinois bigmodel.cn ne marche pas ici) et colle-la seule." },
   mistral: { 402: "L'API de Mistral n'est plus gratuite : le compte gratuit ne couvre que leur outil Vibe. Il faut un forfait payant (Pro) ou le paiement à l'usage." },
   sambanova: { 402: 'SambaNova exige d\'enregistrer une carte bancaire, même pour utiliser son offre gratuite.' },
   huggingface: { 402: 'Les petits crédits gratuits du mois sont épuisés. Ils reviennent le mois prochain (sinon : crédits payants ou abonnement PRO).' },
@@ -868,7 +872,8 @@ function conseil(id, ev) {
 }
 
 // Le début d'une clé dit de quel fournisseur elle vient : on refuse une clé collée dans la mauvaise case.
-const PREFIXES = { nvidia_nim: ['nvapi-'], groq: ['gsk_'], open_router: ['sk-or-'], cerebras: ['csk-'], huggingface: ['hf_'], opencode_zen: ['oc_', 'sk-'] }
+const PREFIXES = {
+  gemini: ['AIza'], nvidia_nim: ['nvapi-'], groq: ['gsk_'], open_router: ['sk-or-'], cerebras: ['csk-'], huggingface: ['hf_'], opencode_zen: ['oc_', 'sk-'] }
 
 function francais(m) {
   m = String(m)
@@ -906,6 +911,8 @@ async function ajouterCle(fournisseur, cle) {
   let test = null
   try { test = await fcc(`/admin/api/providers/${fournisseur}/test`, { method: 'POST', timeout: 60_000 }) } catch (e) { test = { ok: false, message: e.message } }
   if (test?.message) test.message = francais(test.message)
+  // Nouveau compte branché : l'ordre conseillé est recalculé, sauf si tu as réglé l'ordre toi-même.
+  if (test?.ok !== false && !reglages.ordreManuel) appliquerOrdreConseille().catch((e) => console.error('ordre conseillé :', e.message))
   return { ok: true, test }
 }
 
@@ -922,6 +929,46 @@ async function changerChaine({ principal, secondaire, secours }) {
   }
   const r = await fcc('/admin/api/config/apply', { method: 'POST', body: JSON.stringify({ values }) })
   if (r.errors?.length) throw new Error(r.errors.map((e) => e.message ?? e).join(' · '))
+  return { ok: true }
+}
+
+// ─────────────────────────── classement (benchmark) ───────────────────────────
+// Le benchmark de CE Mac s'il existe (benchmark.mjs), sinon celui livré avec l'Atelier
+// (benchmark-reference.json, mesuré par l'auteur) : un nouvel utilisateur a déjà un ordre conseillé.
+function resultatsBenchmark() {
+  const local = lireJson(join(DONNEES, 'benchmark.json'), null)
+  const ref = lireJson(join(ICI, 'benchmark-reference.json'), { resultats: [] })
+  if (!local?.resultats?.length) return { ...ref, source: 'reference' }
+  // Les mesures locales priment ; les modèles jamais testés ici gardent la mesure de référence.
+  const vus = new Set(local.resultats.map((r) => r.modele))
+  return { date: local.date, source: 'ce-mac', resultats: [...local.resultats, ...ref.resultats.filter((r) => !vus.has(r.modele))] }
+}
+async function classement() {
+  const e = await etat()
+  const disponibles = [...e.fournisseurs.filter((f) => f.configure).map((f) => f.id), ...(e.local?.configure ? ['ollama'] : [])]
+  const b = resultatsBenchmark()
+  return { date: b.date, source: b.source, disponibles, quotas: Object.fromEntries(Object.entries(QUOTAS).map(([k, v]) => [k, v.texte])), ordreManuel: !!reglages.ordreManuel, benchmark: benchmarkEnCours ? { enCours: true, lignes: benchmarkEnCours.lignes.slice(-40) } : null, ...classer(b.resultats ?? [], { disponibles }) }
+}
+async function appliquerOrdreConseille() {
+  const c = await classement()
+  if (!c.conseil.principal) throw new Error('Aucun modèle conseillé parmi tes comptes branchés.')
+  await changerChaine({ principal: c.conseil.principal, secondaire: c.conseil.secondaire, secours: c.conseil.secours })
+  reglages.ordreManuel = false
+  ecrireJson(PARAMS, reglages)
+  voiesCache.t = 0
+  return { ok: true, conseil: c.conseil }
+}
+let benchmarkEnCours = null
+function lancerBenchmark() {
+  if (benchmarkEnCours) return { deja: true }
+  const p = spawn(process.execPath, [join(ICI, 'benchmark.mjs')], { cwd: ICI, env: { ...process.env, ATELIER_URL: `http://127.0.0.1:${PORT}/c/benchmark`, ATELIER_DONNEES: DONNEES } })
+  benchmarkEnCours = { lignes: [], debut: Date.now() }
+  const lire = (b) => benchmarkEnCours?.lignes.push(...b.toString().split('\n').filter(Boolean))
+  p.stdout.on('data', lire); p.stderr.on('data', lire)
+  p.on('close', async () => {
+    benchmarkEnCours = null
+    if (!reglages.ordreManuel) { try { await appliquerOrdreConseille() } catch (e) { console.error('ordre conseillé :', e.message) } }
+  })
   return { ok: true }
 }
 
@@ -982,7 +1029,15 @@ const serveur = http.createServer(async (req, res) => {
       ecrireJson(PARAMS, reglages)
       return envoyer(res, 200, { ok: true })
     }
-    if (url.pathname === '/api/chaine' && req.method === 'POST') return envoyer(res, 200, await changerChaine(await lireCorps(req)))
+    if (url.pathname === '/api/chaine' && req.method === 'POST') {
+      const r = await changerChaine(await lireCorps(req))
+      reglages.ordreManuel = true // tu as choisi ton ordre : l'Atelier n'y touche plus tout seul
+      ecrireJson(PARAMS, reglages)
+      return envoyer(res, 200, r)
+    }
+    if (url.pathname === '/api/classement') return envoyer(res, 200, await classement())
+    if (url.pathname === '/api/classement/appliquer' && req.method === 'POST') return envoyer(res, 200, await appliquerOrdreConseille())
+    if (url.pathname === '/api/benchmark' && req.method === 'POST') return envoyer(res, 200, lancerBenchmark())
     if (url.pathname === '/api/campagne' && req.method === 'POST') {
       const c = lancerCampagne(await lireCorps(req))
       return envoyer(res, 200, { id: c.id, dossier: c.dossier })

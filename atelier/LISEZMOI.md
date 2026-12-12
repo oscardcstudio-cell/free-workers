@@ -89,3 +89,13 @@ Bouton **File d'attente** à gauche. Les campagnes y partent **une par une**, pa
 - Si une autre campagne FreeWorker tourne déjà sur le Mac, la file attend qu'elle finisse.
 - Tant qu'il y a du travail en file, le Mac est empêché de se mettre en veille (`caffeinate`) ; l'écran peut s'éteindre. Laisse-le **branché et capot ouvert** : capot fermé, un Mac s'endort quand même.
 - La file est gardée dans `~/.atelier-freeworker/file.json` ; si l'Atelier redémarre pendant une campagne, elle repart au créneau suivant.
+
+## Classement des modèles et ordre préconfiguré
+
+Section **Classement des modèles gratuits** dans « Comptes & jauges ».
+
+- `benchmark.mjs` fait passer à chaque modèle 5 épreuves vérifiées par du code : appeler un outil, deux exercices de code exécutés, une question de logique à réponse exacte, retrouver une info dans ~30 k tokens. Il vérifie aussi QUI a répondu (le proxy peut basculer en silence sur un autre modèle : la note ne compte alors pas).
+- `classement.mjs` combine **puissance** (note), **réserve** (quota gratuit annoncé par le fournisseur) et **vitesse**. L'ordre de passage conseillé ne garde que les modèles **aptes à FreeWorker** (outil + gros contexte) et **alterne les fournisseurs**, pour qu'un fournisseur saturé ne bloque jamais plusieurs crans de suite.
+- **Préconfiguré** : `benchmark-reference.json` (mesuré par l'auteur) est livré avec l'Atelier. Un nouvel utilisateur qui colle ses clés obtient tout de suite l'ordre conseillé parmi SES comptes.
+- L'ordre se recalcule tout seul quand tu ajoutes un compte ou refais le benchmark, **sauf** si tu as enregistré ton propre ordre (bouton « Revenir à l'ordre conseillé » pour repasser en automatique).
+- « Refaire le benchmark sur ce Mac » relance les mesures (≈ 20 à 40 min, ça consomme un peu de chaque quota).

@@ -197,3 +197,25 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
 .fragments-etat .etat-echouee { color: var(--doux); text-decoration: line-through; }
 .file-reglages select { background: var(--panneau); color: var(--texte); border: 1px solid var(--trait-fort); border-radius: var(--rayon); padding: 3px 6px; font: inherit; }
 #file-ajout textarea { width: 100%; max-width: 620px; background: var(--panneau); color: var(--texte); border: 1px solid var(--trait-fort); border-radius: var(--rayon); padding: 8px; font: 13px ui-monospace, monospace; }
+
+/* ── classement ── */
+.classement-podiums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; max-width: 980px; margin-bottom: 10px; }
+.classement-podiums > div { background: var(--carte); border: 1px solid var(--trait); border-radius: 10px; padding: 10px 14px; }
+.classement-podiums h3 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--doux); }
+.classement-podiums ol { margin: 0; padding-left: 18px; font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
+table.table-classement { max-width: 980px; }
+table.table-classement tr.absent { opacity: .4; }
+table.table-classement tr.conseille td:first-child { box-shadow: inset 2px 0 0 var(--blanc); }
+.barre-score { width: 80px; height: 6px; background: var(--panneau); border-radius: 3px; overflow: hidden; }
+.barre-score span { display: block; height: 100%; background: var(--blanc); }
+.epreuves { white-space: nowrap; }
+.ep { display: inline-block; font-size: 10px; padding: 1px 5px; margin: 0 2px 2px 0; border-radius: 4px; border: 1px solid var(--trait-fort); }
+.ep.ok { background: var(--blanc); color: var(--fond, #111); border-color: var(--blanc); }
+.ep.moyen { border-style: solid; color: var(--texte); }
+.ep.non { color: var(--doux); text-decoration: line-through; }
+.bench-journal { max-height: 180px; overflow: auto; font-size: 11px; background: var(--panneau); padding: 8px; border-radius: var(--rayon); max-width: 980px; }
+table.table-classement { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+table.table-classement th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--doux); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--trait-fort); }
+table.table-classement td { padding: 7px 8px; border-bottom: 1px solid var(--trait); vertical-align: top; }
+table.table-classement td .aide { font-size: 11px; }
+table.table-classement td:nth-child(2) { min-width: 190px; } table.table-classement td:nth-child(6) { max-width: 220px; }

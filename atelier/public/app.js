@@ -691,7 +691,7 @@ async function rafraichirEtat(redessiner = false) {
   // La page Comptes ne se redessine que sur une action (sinon on effacerait une saisie ou un
   // ordre de passage pas encore enregistré) ; les mini-jauges, elles, suivent en continu.
   const surComptes = !$('#vue-comptes').classList.contains('cache')
-  if (surComptes && (redessiner || !$('#cartes').children.length)) rendreComptes()
+  if (surComptes && (redessiner || !$('#cartes').children.length)) { rendreComptes(); rendreClassement() }
   else if (surComptes) { // pas de saisie dans ces deux blocs : ils suivent en continu
     $('#consommation').replaceChildren(tableConsommation())
     $('#bilans').replaceChildren(listeBilans())
@@ -899,4 +899,49 @@ function deciderChantier(carte, bloc) {
         fini({ texte: "L'utilisateur a refusé ce chantier. Demande-lui ce qu'il veut changer.", erreur: true })
       } }, 'Refuser'))
   })
+}
+
+// ─────────────── Classement (benchmark) ───────────────
+const NOMS_F = { nvidia_nim: 'NVIDIA', kilo: 'Kilo', gemini: 'Gemini', zai_api: 'Z.ai', vercel: 'Vercel', open_router: 'OpenRouter', groq: 'Groq', cohere: 'Cohere', opencode_zen: 'OpenCode Zen', ollama: 'Ton Mac' }
+const nomModele = (m) => m.split('/').slice(1).join('/').replace(/^(nvidia|models|moonshotai|mistralai|minimaxai|z-ai|stepfun-ai|thinkingmachines|google|recursive|openai|qwen|alibaba|deepseek|zai)\//, '')
+const ICONES_EPREUVES = { outil: 'outil', code: 'code', 'code+': 'code+', logique: 'logique', gros: '30 k' }
+
+async function rendreClassement() {
+  const box = $('#classement')
+  let c
+  try { c = await api('/api/classement') } catch (e) { box.replaceChildren(el('p', { class: 'retour mauvais' }, e.message)); return }
+  const dispo = new Set(c.disponibles)
+  const conseil = new Set([c.conseil.principal, ...c.conseil.secours])
+  const ligne = (l, i) => el('tr', { class: (dispo.has(l.fournisseur) ? '' : 'absent ') + (conseil.has(l.modele) ? 'conseille' : '') },
+    el('td', {}, String(i + 1)),
+    el('td', {}, el('b', {}, nomModele(l.modele)), el('div', { class: 'aide' }, NOMS_F[l.fournisseur] ?? l.fournisseur)),
+    el('td', {}, el('div', { class: 'barre-score' }, el('span', { style: `width:${Math.round((l.score / l.max) * 100)}%` })), el('div', { class: 'aide' }, `${l.score}/${l.max}`)),
+    el('td', { class: 'epreuves' }, ...Object.entries(ICONES_EPREUVES).map(([k, n]) => {
+      const e = l.epreuves?.[k]
+      return el('span', { class: 'ep ' + (e?.score > 0 ? (e.score >= 2 || k === 'outil' || k === 'logique' || k === 'gros' ? 'ok' : 'moyen') : 'non'), title: e?.erreur ?? e?.remplacePar ?? e?.detail ?? '' }, n)
+    })),
+    el('td', {}, l.latence != null ? `${l.latence} s` : '—', l.debit ? el('div', { class: 'aide' }, `${l.debit} tok/s`) : null),
+    el('td', {}, l.reserve, el('div', { class: 'aide' }, l.quota)),
+    el('td', {}, l.apte ? '✓' : el('span', { class: 'aide' }, 'non')))
+  const chaine = [c.conseil.principal, ...c.conseil.secours].filter(Boolean)
+  const benchBouton = el('button', { class: 'bouton', onclick: async () => { await api('/api/benchmark', {}); rendreClassement() } }, c.benchmark?.enCours ? 'Benchmark en cours…' : 'Refaire le benchmark sur ce Mac')
+  if (c.benchmark?.enCours) { benchBouton.disabled = true; setTimeout(() => { if (!$('#vue-comptes').classList.contains('cache')) rendreClassement() }, 15_000) }
+  const info = el('span', { class: 'retour' })
+  box.replaceChildren(...[
+    el('p', { class: 'intro' }, `Chaque modèle passe les mêmes 5 épreuves, vérifiées par du code : appeler un outil, deux exercices de code exécutés, une question de logique à réponse exacte, et retrouver une info dans ~30 k tokens (la taille des requêtes de FreeWorker). « Apte » = sait faire les deux choses dont FreeWorker a besoin : l'outil et le gros contexte. ${c.source === 'reference' ? 'Mesures livrées avec l\'Atelier' : 'Mesures faites sur ce Mac'}${c.date ? ` le ${new Date(c.date).toLocaleDateString('fr-FR')}` : ''}. Grisé = compte pas branché chez toi.`),
+    el('div', { class: 'classement-podiums' },
+      el('div', {}, el('h3', {}, 'Les plus puissants'), el('ol', {}, ...c.puissants.filter((m) => dispo.has(m.split('/')[0])).slice(0, 5).map((m) => el('li', {}, nomModele(m), el('span', { class: 'aide' }, ` · ${NOMS_F[m.split('/')[0]]}`))))),
+      el('div', {}, el('h3', {}, 'Le plus de réserve'), el('ol', {}, ...c.reserves.filter((m) => dispo.has(m.split('/')[0])).slice(0, 5).map((m) => el('li', {}, nomModele(m), el('span', { class: 'aide' }, ` · ${NOMS_F[m.split('/')[0]]}`))))),
+      el('div', {}, el('h3', {}, 'Ordre conseillé'), el('ol', {}, ...chaine.map((m) => el('li', {}, nomModele(m), el('span', { class: 'aide' }, ` · ${NOMS_F[m.split('/')[0]]}`)))), c.conseil.local ? el('div', { class: 'aide' }, `puis ${nomModele(c.conseil.local)} (ton Mac) en dernier recours`) : null)),
+    el('div', { class: 'ligne' },
+      el('button', { class: 'bouton plein', onclick: async () => {
+        info.textContent = 'Application…'
+        try { await api('/api/classement/appliquer', {}); info.textContent = 'Ordre conseillé appliqué ✓'; await rafraichirEtat(true) } catch (e) { info.textContent = e.message }
+      } }, c.ordreManuel ? 'Revenir à l\'ordre conseillé' : 'Appliquer l\'ordre conseillé'),
+      benchBouton, info),
+    c.ordreManuel ? el('p', { class: 'aide' }, 'Tu as réglé l\'ordre de passage toi-même : l\'Atelier ne le change plus tout seul.') : el('p', { class: 'aide' }, 'Ordre automatique : il est recalculé quand tu ajoutes un compte ou refais le benchmark.'),
+    c.benchmark?.enCours ? el('pre', { class: 'bench-journal' }, c.benchmark.lignes.join('\n')) : null,
+    el('table', { class: 'table-classement' },
+      el('thead', {}, el('tr', {}, ...['#', 'Modèle', 'Puissance', 'Épreuves', 'Vitesse', 'Réserve gratuite', 'Apte FreeWorker'].map((t) => el('th', {}, t)))),
+      el('tbody', {}, ...c.lignes.map(ligne)))].filter(Boolean))
 }

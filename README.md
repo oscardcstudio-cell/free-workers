@@ -34,6 +34,12 @@ Ce que l'Atelier ajoute :
 - **File d'attente de nuit** : les gros chantiers partent entre 23 h et 8 h, quotas neufs, Mac/PC
   maintenu éveillé, relance automatique quand les quotas sont épuisés.
 - **Mode économe** : contexte du travailleur résumé vers 60 k tokens, sorties de compilation filtrées.
+- **Classement préconfiguré** : un mini-benchmark (5 épreuves vérifiées par du code : outil, deux
+  exercices de code exécutés, logique, 30 k tokens de contexte) classe les modèles gratuits par
+  puissance, réserve gratuite et vitesse. Les mesures de l'auteur sont livrées
+  (`atelier/benchmark-reference.json`) : dès qu'on colle ses clés, l'ordre de passage conseillé est
+  appliqué parmi SES comptes. « Refaire le benchmark sur ce Mac » le remesure chez soi (jamais sur
+  un modèle local : trop lourd pour le GPU d'un portable).
 
 Le dossier de données est `~/.atelier-freeworker` (jamais dans le dépôt). Les clés restent dans
 `~/.fcc/.env`, gérées par le proxy.
