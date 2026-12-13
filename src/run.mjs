@@ -19,14 +19,48 @@ import { fileURLToPath } from 'node:url'
 // probe.mjs à côté, quel que soit l'endroit d'où la campagne est lancée.
 const RUN_DIR = dirname(fileURLToPath(import.meta.url))
 
-const SPEC_PATH = resolve(process.argv[2] ?? '.free-workers.json')
+// Deux façons de lancer une campagne :
+//   free-workers [spec.json]                       le spec vit dans un fichier (défaut : .free-workers.json)
+//   free-workers --judge "<commande>" "<prompt>"   le spec est écrit en ligne de commande
+// Options du mode en ligne : --seal <fichier> (répétable : fichiers du juge à sceller),
+// --write <chemin> (répétable : périmètre d'écriture), --max <n> (tours), --timeout <s> (par tour),
+// --proxy <url>, --isolate, --no-probe. `--seal` prend des fichiers, pas des dossiers.
+// Le journal est écrit dans ./.free-workers/ du dossier courant.
+function lireArgs(argv) {
+  const spec = { judgeFiles: [], writePaths: [] }
+  const libres = []
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]
+    if (a === '--judge') spec.judge = argv[++i]
+    else if (a === '--seal') spec.judgeFiles.push(argv[++i])
+    else if (a === '--write') spec.writePaths.push(argv[++i])
+    else if (a === '--max') spec.maxIterations = Number(argv[++i])
+    else if (a === '--proxy') spec.proxy = argv[++i]
+    else if (a === '--timeout') spec.timeoutSeconds = Number(argv[++i])
+    else if (a === '--isolate') spec.isolate = true
+    else if (a === '--no-probe') spec.probe = false
+    else libres.push(a)
+  }
+  if (spec.judge === undefined) return { specPath: resolve(libres[0] ?? '.free-workers.json'), enLigne: null }
+  if (!spec.judge || spec.maxIterations !== undefined && !(spec.maxIterations >= 0)) {
+    console.error('free-workers : --judge attend une commande shell, --max un nombre.')
+    process.exit(64)
+  }
+  spec.prompt = libres.join(' ').trim()
+  return { specPath: resolve('.free-workers.json'), enLigne: spec }
+}
+const { specPath: SPEC_PATH, enLigne } = lireArgs(process.argv.slice(2))
 
 // Le spec manquant est l'erreur du premier lancement, à tous les coups. Une
 // trace de pile n'apprend rien ; un exemple minimal fait gagner le quart d'heure
 // qu'on passerait à chercher la forme attendue.
 let spec
 try {
-  spec = JSON.parse(readFileSync(SPEC_PATH, 'utf8'))
+  spec = enLigne ?? JSON.parse(readFileSync(SPEC_PATH, 'utf8'))
+  // Un juge non scellé peut être réécrit par l'exécutant en `exit 0` : on le dit, on ne le devine pas.
+  if (enLigne && !enLigne.judgeFiles.length) {
+    console.error('free-workers : juge non scellé. Ajouter --seal <fichier> pour chaque fichier dont dépend le juge.')
+  }
   // L'Atelier épingle chaque campagne lancée en parallèle sur un fournisseur différent, sans
   // réécrire le .free-workers.json du projet : il passe l'échelle de modèles par l'environnement.
   if (process.env.FREE_WORKERS_MODELS) {
@@ -43,6 +77,7 @@ try {
     mode: 'objective',
     maxIterations: 20,
   }, null, 2))
+  console.error('\nOu, sans fichier : free-workers --judge "node verifie.mjs" --seal verifie.mjs "ton prompt"')
   console.error('\nLe juge est une commande shell : exit 0 = objectif atteint.')
   console.error('Il relit le disque, il ne demande jamais au modèle s\'il a réussi.')
   process.exit(64)
@@ -121,7 +156,10 @@ if (spec.proxy === undefined || visePlatAtelier) {
   } catch {}
 }
 
-if (!prompt || !judge) throw new Error(`${SPEC_PATH}: "prompt" et "judge" sont requis`)
+if (!prompt || !judge) {
+  console.error(enLigne ? 'free-workers : le mode --judge demande aussi un prompt : free-workers --judge "<commande>" "<prompt>"' : `free-workers : ${SPEC_PATH} : "prompt" et "judge" sont requis`)
+  process.exit(64)
+}
 
 const LOG = resolve(dirname(SPEC_PATH), log)
 const workerConfigDir = resolve(dirname(LOG), 'worker-config')
