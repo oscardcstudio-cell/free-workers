@@ -3,7 +3,7 @@
 > Boucle d'exécution autonome sur tokens gratuits, avec juge scripté et scellé. Le CLI Claude orchestre, il n'exécute pas.
 
 ## Fichiers critiques
-- [README.md](README.md) — mode d'emploi, spec `.free-workers.json`, codes de sortie
+- [README.md](README.md) — usage, quick start (`--judge`), `.free-workers.json` spec, exit codes (English; French version: README.fr.md)
 - [BACKLOG.md](BACKLOG.md) — frictions mesurées en usage réel, une entrée par manque constaté
 - src/run.mjs (747 lignes) — la boucle : exécutant headless, juge, sceau, isolation git, périmètre d'écriture, codes de sortie
 - src/probe.mjs — sonde de disponibilité des modèles, lancée avant le premier tour

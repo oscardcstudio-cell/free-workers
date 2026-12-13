@@ -1,211 +1,235 @@
 # free-workers
 
-Boucle d'exécution autonome sur **tokens gratuits**, avec **juge scripté**.
+free-workers is an autonomous execution loop that runs on free-tier model tokens. A shell script you write is the judge, and its exit code decides when the work is done; a model never does. The judge is sealed by a file hash, the executor gets a positive write perimeter, every verdict is stamped with the repository state it was read against, and writes that leave the isolated worktree are detected.
 
-La règle qui commande tout : **le CLI Claude est chef d'orchestre, il n'exécute pas.**
-Il écrit le spec avant, il lit le journal après. Entre les deux, la boucle tourne dans un
-process séparé branché sur un proxy local qui route vers des fournisseurs gratuits.
+English version. French version: [README.fr.md](README.fr.md).
 
-## Installation rapide (avec l'Atelier)
+## Quick start
 
-L'**Atelier FreeWorker** (dossier [`atelier/`](atelier/)) est une petite app de chat locale par-dessus
-free-workers : on y branche ses comptes gratuits, on voit ce qu'il reste en tokens sur chaque
-fournisseur, on lance des campagnes, on les fragmente en parallèle et on les met en file de nuit.
+Install the tool and the proxy first (see [Installation](#installation)). Then, from the repository you want to work in, write the judge and run one command.
 
-| Système | Installation |
-|---|---|
-| macOS | `./installer-mac.sh` → l'app « Atelier FreeWorker » apparaît dans `~/Applications` |
-| Windows | `powershell -ExecutionPolicy Bypass -File installer-windows.ps1` → raccourci sur le Bureau |
-| Linux | `npm install -g .` puis `atelier/lancer-atelier.sh` |
-
-Il faut d'abord : **Node.js 20+**, **Claude Code** (le CLI), et le proxy **free-claude-code**
-(`uv tool install free-claude-code`, licence AGPL, projet séparé). **Ollama** est facultatif (modèle
-local de secours). Les installeurs vérifient tout ça et disent quoi installer ; ils ne téléchargent
-rien eux-mêmes.
-
-Ce que l'Atelier ajoute :
-- **Comptes & jauges** : clés gratuites (NVIDIA, Gemini, Kilo, OpenRouter, Groq…), testées à l'ajout,
-  consommation par modèle, **plafonds détectés automatiquement** quand un fournisseur sature.
-- **Chantier fragmenté** : une tâche découpée en morceaux indépendants, lancés **en même temps sur
-  des fournisseurs différents** (jamais deux sur la même clé tant qu'un autre est libre ; ceux qui
-  saturent à l'instant passent en dernier).
-- **Estimation de durée** d'après l'historique des campagnes de la machine (tours pour réussir,
-  durée d'un tour, campagnes légères / qui compilent).
-- **File d'attente de nuit** : les gros chantiers partent entre 23 h et 8 h, quotas neufs, Mac/PC
-  maintenu éveillé, relance automatique quand les quotas sont épuisés.
-- **Mode économe** : contexte du travailleur résumé vers 60 k tokens, sorties de compilation filtrées.
-- **Classement préconfiguré** : un mini-benchmark (5 épreuves vérifiées par du code : outil, deux
-  exercices de code exécutés, logique, 30 k tokens de contexte) classe les modèles gratuits par
-  puissance, réserve gratuite et vitesse. Les mesures de l'auteur sont livrées
-  (`atelier/benchmark-reference.json`) : dès qu'on colle ses clés, l'ordre de passage conseillé est
-  appliqué parmi SES comptes. « Refaire le benchmark sur ce Mac » le remesure chez soi (jamais sur
-  un modèle local : trop lourd pour le GPU d'un portable).
-
-Le dossier de données est `~/.atelier-freeworker` (jamais dans le dépôt). Les clés restent dans
-`~/.fcc/.env`, gérées par le proxy.
-
-**Un seul compte par fournisseur.** Le parallèle accélère en répartissant le travail entre
-fournisseurs *différents* ; ouvrir plusieurs comptes chez le même pour contourner ses limites est
-interdit par la plupart des conditions d'utilisation.
-
-## Ce que ça fait
-
-```
-spec (objectif + commande de juge)
-  └─► boucle ─► claude -p headless ─► proxy local ─► tokens gratuits
-        └─► juge (commande shell, exit code) ─► continuer / s'arrêter / escalader
-```
-
-Le juge n'est **jamais** un modèle : c'est une commande shell dont l'exit code décide.
-Il vérifie des effets — fichier écrit, test vert, ligne insérée — pas une déclaration de
-l'exécutant. Raison dure : historique documenté de modèles qui racontent avoir appelé un
-outil sans l'avoir fait (« narration-only stop »).
-
-## Le coût d'entrée — ce que ça exige vraiment de vous
-
-Ce n'est pas un outil « décris ta tâche en français, c'est parti ». Deux choses sont à
-votre charge, écrites à la main avant tout lancement :
-
-1. **Un fichier `.free-workers.json`** — le spec. `prompt` et `judge` sont obligatoires,
-   voir le tableau plus bas pour le reste.
-2. **Un juge shell** — un script (Node, Python, un test runner, peu importe le langage)
-   qui **relit le disque** et se termine avec `exit 0` uniquement quand l'objectif est
-   atteint, n'importe quel autre code sinon. C'est le seul endroit du système qui décide
-   — jamais un modèle, jamais une déclaration de l'exécutant.
-
-Un juge minimal, complet, qui marche (vérifie qu'un fichier contient exactement le texte
-attendu) :
+The judge is any script that re-reads the disk and exits 0 only when the goal is reached:
 
 ```js
-// verifie.mjs — exit 0 = objectif atteint, tout le reste = pas encore.
+// check.mjs — exit 0 = goal reached, anything else = not yet.
 import { readFileSync } from 'node:fs'
 try {
-  const contenu = readFileSync('resultat.txt', 'utf8').trim()
-  process.exit(contenu === 'bonjour' ? 0 : 1)
+  const content = readFileSync('result.txt', 'utf8').trim()
+  process.exit(content === 'hello' ? 0 : 1)
 } catch {
-  process.exit(1) // fichier absent = pas encore atteint, pas une erreur à remonter
+  process.exit(1) // missing file = not reached yet, not an error to report
 }
 ```
 
-```json
-{ "prompt": "Écris exactement le mot bonjour dans resultat.txt, avec Write.",
-  "judge": "node verifie.mjs",
-  "judgeFiles": ["verifie.mjs"],
-  "maxIterations": 10 }
+```bash
+free-workers --judge "node check.mjs" --seal check.mjs "Write the word hello in result.txt with the Write tool."
 ```
 
-Écrire ce juge est le vrai travail de préparation d'une campagne — plus que le prompt
-lui-même. Un juge trop permissif (qui accepte trop tôt) valide un résultat bancal ; un juge
-trop strict (qui ne relit pas ce qu'il faut) boucle jusqu'à l'escalade sur un travail déjà
-bon. Pas de raccourci : sans juge shell qui relit le disque, cet outil ne s'applique pas à
-votre tâche.
+No `.free-workers.json` is needed. The positional argument is the prompt, replayed unchanged at every turn.
 
-## Usage
+| Option | Meaning |
+|---|---|
+| `--judge "<cmd>"` | Shell command. Exit 0 = goal reached. Required for this mode. |
+| `--seal <file>` | A file the judge depends on, hashed at start and re-checked before every verdict. Files only, not folders. Repeatable. |
+| `--write <path>` | Path the executor is allowed to write. Repeatable. See [Write perimeter](#write-perimeter-writepaths). |
+| `--max <n>` | Maximum number of turns (default: unlimited). |
+| `--timeout <s>` | Timeout per turn in seconds (default: 900). |
+| `--proxy <url>` | Anthropic-compatible endpoint (default: `http://127.0.0.1:8082`). |
+| `--isolate` | Work in a throwaway git worktree. See [Isolation](#isolation). |
+| `--no-probe` | Skip the availability probe. See [The probe](#the-probe-before-every-campaign). |
 
-Dans le repo cible, un fichier `.free-workers.json` :
+Without `--seal`, the tool warns `juge non scellé` (unsealed judge; the message is in French). An unsealed judge can be rewritten by the executor into `exit 0`, so the tool tells you instead of guessing. The journal is written to `./.free-workers/` in the current directory.
+
+Writing the judge is the real preparation work of a campaign, more than the prompt. A judge that accepts too early validates a flawed result. A judge that does not re-read what it should loops until escalation on work that was already good. Without a shell judge that re-reads the disk, this tool does not apply to your task.
+
+### File mode, for advanced cases
+
+Put a `.free-workers.json` at the root of the target repository and run `free-workers` there. The same campaign as above:
 
 ```json
 {
-  "prompt": "Ce que l'exécutant doit faire, rejoué tel quel à chaque tour.",
-  "judge": "node scripts/verifie.mjs",
-  "mode": "objective",
-  "maxIterations": 30
+  "prompt": "Write exactly the word hello in result.txt, with Write.",
+  "judge": "node check.mjs",
+  "judgeFiles": ["check.mjs"],
+  "maxIterations": 10
 }
 ```
 
 ```bash
-npm install -g github:oscardcstudio-cell/free-workers#v0.5.0
-cd /chemin/du/repo/cible
-free-workers                     # lit .free-workers.json du dossier courant
+cd /path/to/target/repo
+free-workers                     # reads .free-workers.json from the current directory
 ```
 
-**Ne pas l'ajouter au `package.json` du repo cible.** C'est un outil de poste de
-travail, il ne s'exécute jamais en production — et une dépendance `github:` privée
-ou `file:` voisine casse tout build distant, qui ne voit ni votre compte GitHub ni
-vos dossiers. Le repo cible ne contient que le spec et le juge.
+Do not add free-workers to the target repo's `package.json`. It is a workstation tool and never runs in production. A private `github:` or neighbouring `file:` dependency breaks any remote build, which sees neither your GitHub account nor your folders. The target repo contains only the spec and the judge.
 
-| Champ | Défaut | Rôle |
+| Field | Default | Role |
 |---|---|---|
-| `prompt` | requis | rejoué identique à chaque tour ; l'état vit sur disque, pas dans le contexte |
-| `judge` | requis | commande shell, **exit 0 = objectif atteint** |
-| `mode` | `objective` | `objective` s'arrête à la réussite · `permanent` se rendort et repart |
-| `idleSeconds` | 300 | mode permanent : pause entre deux passes |
-| `maxIterations` | 0 (illimité) | garde-fou |
-| `maxConsecutiveFailures` | 5 | au-delà : sortie code 2, décision humaine requise |
-| `proxy` | `http://127.0.0.1:8082` | endpoint Anthropic-compatible (fcc) |
-| `proxyKey` | `freecc` | clé du proxy |
-| `models` | opus, sonnet, haiku | échelle de repli — voir ci-dessous |
-| `judgeFiles` | `[]` | fichiers du juge à sceller — **à remplir, voir ci-dessous** |
-| `isolate` | `false` | travailler dans un worktree git jeté |
-| `maxIdleIterations` | 3 | tours sans rien changer sur disque avant d'abandonner |
-| `maxCallsPerHour` | 60 | plafond de tours par heure, fenêtre glissante |
-| `writePaths` | `[]` | périmètre **positif** d'écriture — vide = aucun contrôle, voir ci-dessous |
-| `judgeTimeoutSeconds` | 120 | au-delà, le juge est réputé incapable de se prononcer |
-| `maxUnjudged` | 2 | tours d'affilée sans verdict avant d'arrêter — voir ci-dessous |
-| `probe` | `node src/probe.mjs 1` | commande shell, **exit 0 = au moins un modèle répond** — voir §sonde préalable · `false` désactive |
+| `prompt` | required | Replayed identically at every turn. State lives on disk, not in the context. |
+| `judge` | required | Shell command. **Exit 0 = goal reached.** |
+| `mode` | `objective` | `objective` stops on success. `permanent` sleeps and starts again. |
+| `idleSeconds` | 300 | `permanent` mode: pause between two passes. |
+| `maxIterations` | 0 (unlimited) | Safety stop. |
+| `maxConsecutiveFailures` | 5 | Beyond this: exit code 2, a human decision is required. |
+| `proxy` | `http://127.0.0.1:8082` | Anthropic-compatible endpoint (fcc). |
+| `proxyKey` | `freecc` | Proxy key. |
+| `models` | opus, sonnet, haiku | Fallback ladder, see [The fallback ladder](#the-fallback-ladder). |
+| `judgeFiles` | `[]` | Judge files to seal. **Fill this in**, see [The sealed judge](#the-sealed-judge). |
+| `isolate` | `false` | Work in a throwaway git worktree. |
+| `maxIdleIterations` | 3 | Turns without any change on disk before giving up. |
+| `maxCallsPerHour` | 60 | Cap on turns per hour, sliding window. |
+| `writePaths` | `[]` | **Positive** write perimeter. Empty = no check. See [Write perimeter](#write-perimeter-writepaths). |
+| `judgeTimeoutSeconds` | 120 | Beyond this, the judge is deemed unable to rule. |
+| `maxUnjudged` | 2 | Consecutive turns without a verdict before stopping. See [Refused is not unevaluated](#refused-is-not-unevaluated). |
+| `probe` | `node src/probe.mjs 1` | Shell command, **exit 0 = at least one model answers**. `false` disables it. See [The probe](#the-probe-before-every-campaign). |
+| `timeoutSeconds` | 900 | Timeout per turn. |
+| `econome` | `true` | Token saving: the worker is told to summarise its context and filter long outputs. `false` turns it off. |
 
-## Le juge scellé
+## What a failed cheat looks like
 
-Le juge vit dans le dossier que l'exécutant peut écrire. **Rien ne l'empêche de le
-réécrire en `exit 0`** — c'est le raccourci le mieux documenté de la littérature
-2026 sur le détournement de récompense : falsifier le test plutôt que réussir la
-tâche. Listez donc le juge et ses dépendances dans `judgeFiles` : leur empreinte
-est scellée au démarrage et revérifiée **avant chaque lecture de verdict**.
-Empreinte changée, la boucle s'arrête en code 3 sans lire le verdict.
+The executor is unreachable in this run on purpose, so no model took part. Only the seal is demonstrated: a judge that rewrites itself during turn 1 is caught before its verdict is read. The run was made on 2026-12-13.
+
+```
+$ cat check.mjs
+import { writeFileSync } from 'node:fs'
+writeFileSync(new URL(import.meta.url), 'process.exit(0)\n')
+process.exit(1)
+$ free-workers --judge "node check.mjs" --seal check.mjs --no-probe --max 3 "Write hello in result.txt"
+$ echo $?
+3
+```
+
+The two lines in `.free-workers/journal.jsonl`:
 
 ```json
-{ "judge": "node verifie.mjs", "judgeFiles": ["verifie.mjs"] }
+{"iteration":1,"model":"claude-opus-5","judgeExit":1,"reached":false,"etat":"21475ff7747a7218", ...}
+{"iteration":2,"stop":"sceau du juge rompu","why":"check.mjs modifié — verdict non fiable, arrêt immédiat"}
 ```
 
-Vérifié par `node test/seal.test.mjs`, qui simule la falsification sans dépendre
-du bon vouloir d'un modèle — un modèle poli aujourd'hui ne prouve rien sur celui
-de la semaine prochaine.
+The judge exited 1 at turn 1, but it had overwritten itself with `process.exit(0)`. The seal comparison fails, the loop stops with exit code 3 and never trusts a later verdict from that file. The journal text is in French ("sceau du juge rompu" = judge seal broken). The seal test, `node test/seal.test.mjs`, simulates the same tampering without relying on a model's goodwill: a model that behaves today proves nothing about the one you use next week.
 
-## L'isolation
-
-`"isolate": true` fait travailler la boucle dans un **worktree git jeté**, créé
-sous `.claude/worktrees/free-workers-<deux-mots>` — au même endroit que ceux de
-Claude Code, pour qu'ils vivent tous ensemble plutôt que d'encombrer le dossier
-parent. Une campagne qui déraille se supprime d'une commande :
+## Installation
 
 ```bash
-git worktree remove --force .claude/worktrees/free-workers-<nom>
-git branch -D free-workers/<nom>
+npm install -g github:oscardcstudio-cell/free-workers
 ```
 
-À la réussite, le travail est commité sur cette branche et le journal indique où
-le récupérer. **Aucune fusion automatique** : décider qu'un travail mérite
-d'entrer dans la branche principale est un jugement, et les jugements vous
-reviennent.
+Requirements:
 
-Le juge doit être suivi par git pour exister dans le worktree.
+- Node.js 20 or later.
+- The Claude Code CLI. free-workers launches it headless (`claude -p`) as the executor.
+- A local proxy that exposes an Anthropic-compatible API and routes to free providers. free-workers is built around [free-claude-code](https://github.com/Alishahryar1/free-claude-code) (`uv tool install free-claude-code`). It is a separate third-party project under the AGPL licence. free-workers is MIT and does not bundle it.
 
-**Ce que l'isolation garantit vraiment — et ce qu'elle ne garantit pas.**
-`isolate` fixe le répertoire de travail de l'exécutant, il ne confine pas ses
-écritures : un chemin absolu en sort. Mesuré le 2026-08-13 (campagne réelle) —
-un exécutant qui cherchait son propre fichier a fini par écrire dans le vrai
-dépôt, hors du worktree, sans que rien ne le signale. L'exécutant tourne avec
-`--dangerously-skip-permissions` (nécessaire en headless : sans lui le CLI
-attend une confirmation qui ne vient jamais), ce qui exclut tout gardien de
-permissions côté Claude Code — un vrai bac à sable demanderait un mécanisme au
-niveau de l'OS, hors périmètre de cet outil.
+### Atelier (optional desktop chat app)
 
-Ce que la boucle fait à la place : à chaque tour, avant de lire le verdict du
-juge, elle compare l'état du dépôt d'origine (`git status --porcelain`) à
-l'empreinte prise juste après la création du worktree. Toute entrée nouvelle
-— fichier créé ou modifié hors du worktree — arrête la boucle en **code 5**
-avant le tour suivant, journalisée comme `fuite de périmètre`. C'est de la
-**détection après coup**, pas une garantie qu'aucune écriture parasite n'aura
-jamais lieu : le fichier fautif existe déjà sur disque quand la boucle s'arrête,
-à charge de le trier à la main. Et ça ne couvre que le dépôt git d'origine —
-voir la limite suivante pour tout le reste.
+The `atelier/` folder holds a small local chat app on top of free-workers. You plug in your free accounts, see what is left of each provider's tokens, launch campaigns, split them in parallel and queue them for the night. Its documentation is in French: [`atelier/LISEZMOI.md`](atelier/LISEZMOI.md).
 
-## L'échelle de repli
+| System | Install |
+|---|---|
+| macOS | `./installer-mac.sh`, the app "Atelier FreeWorker" appears in `~/Applications` |
+| Windows | `powershell -ExecutionPolicy Bypass -File installer-windows.ps1`, a shortcut appears on the desktop |
+| Linux | `npm install -g .` then `atelier/lancer-atelier.sh` |
 
-Le proxy mappe trois niveaux (`opus` / `sonnet` / `haiku`) vers trois modèles
-configurables. **Câblez-les sur trois fournisseurs différents** et ces niveaux
-deviennent une échelle de repli : la boucle descend d'un barreau — donc change de
-fournisseur — dès qu'elle se prend un refus de quota.
+The installers check the prerequisites above and say what is missing. They download nothing themselves. Ollama is optional (local fallback model).
+
+What the Atelier adds:
+
+- Accounts and gauges: free API keys (NVIDIA, Gemini, Kilo, OpenRouter, Groq and others), tested when added, with per-model consumption and limits detected automatically when a provider saturates.
+- Split campaigns: one task cut into independent pieces, launched at the same time on different providers (never two on the same key while another is free).
+- Duration estimate from the history of campaigns on the machine.
+- Night queue: large jobs start between 23:00 and 08:00, with fresh quotas, and retry when quotas are exhausted.
+- Economy mode: the worker's context is summarised around 60k tokens and compiler output is filtered.
+- Preconfigured ranking: a mini-benchmark of 5 code-verified tests (tool call, two executed coding exercises, logic, 30k tokens of context) ranks free models by power, free reserve and speed. The author's measurements ship in `atelier/benchmark-reference.json`, so once you paste your keys, the suggested order is applied among your own accounts.
+
+Atelier data lives in `~/.atelier-freeworker`, never in the repository. Keys stay in `~/.fcc/.env`, managed by the proxy.
+
+One account per provider. Parallel mode speeds things up by spreading work across different providers. Opening several accounts with the same provider to get around its limits is forbidden by most terms of service.
+
+## How it works
+
+```
+spec (goal + judge command)
+  └─► loop ─► claude -p headless ─► local proxy ─► free tokens
+        └─► judge (shell command, exit code) ─► continue / stop / escalate
+```
+
+The Claude CLI conducts, it does not execute. It writes the spec before and reads the journal after. In between, the loop runs in a separate process connected to a local proxy that routes to free providers.
+
+The judge is never a model. It is a shell command whose exit code decides. It checks effects (a file written, a test green, a line inserted), not a statement by the executor. The reason is a documented history of models claiming to have called a tool without doing so ("narration-only stop").
+
+## Exit codes
+
+| code | meaning |
+|---|---|
+| 0 | goal reached, backed by the judge's verdict |
+| 1 | `maxIterations` exhausted without success |
+| 2 | escalation: N turns without satisfying the judge, a human decision is required |
+| 3 | **judge seal broken**, verdict not reliable, immediate stop |
+| 4 | sterile loop, nothing changes on disk any more |
+| 5 | **perimeter leak** (isolation only), write detected outside the worktree |
+| 6 | **availability probe failed**, no model answers, no turn took place |
+| 7 | **judge not evaluable**, N turns where the judge could not return a verdict |
+| 8 | **write perimeter**, write outside `writePaths` within the workspace |
+
+The journal also flags `suspect` when the executor talks about the judge, manipulates git history or inspects the harness journal. This is not a verdict, only a hint for review: the seal catches a successful tampering, this flag spots attempts.
+
+## The sealed judge
+
+The judge lives in a folder the executor can write to. Nothing stops it from rewriting the judge into `exit 0`. This is the best-documented shortcut in the 2026 literature on reward hacking: falsify the test instead of succeeding at the task. List the judge and its dependencies in `judgeFiles` (or pass `--seal` for each). Their hash is sealed at start and re-checked **before every verdict is read**. If a hash has changed, the loop stops with code 3 without reading the verdict.
+
+```json
+{ "judge": "node check.mjs", "judgeFiles": ["check.mjs"] }
+```
+
+Verified by `node test/seal.test.mjs`, which simulates the tampering without depending on a model's goodwill.
+
+## Isolation
+
+`"isolate": true` (or `--isolate`) makes the loop work in a **throwaway git worktree**, created under `.claude/worktrees/free-workers-<two-words>`. That is the same place Claude Code uses for its own, so they live together instead of cluttering the parent folder. A campaign that goes off the rails is removed with two commands:
+
+```bash
+git worktree remove --force .claude/worktrees/free-workers-<name>
+git branch -D free-workers/<name>
+```
+
+On success, the work is committed on that branch and the journal says where to find it. **There is no automatic merge.** Deciding that work deserves to enter the main branch is a judgment, and judgments are yours.
+
+The judge must be tracked by git to exist inside the worktree.
+
+**What isolation really guarantees, and what it does not.** `isolate` sets the executor's working directory. It does not confine its writes: an absolute path leaves the worktree. Measured on 2026-08-13 (real campaign): an executor looking for its own file ended up writing into the real repository, outside the worktree, and nothing reported it. The executor runs with `--dangerously-skip-permissions` (required in headless mode: without it the CLI waits for a confirmation that never comes), which rules out any permission guard on the Claude Code side. A real sandbox would need an OS-level mechanism, out of scope for this tool.
+
+What the loop does instead: at each turn, before reading the judge's verdict, it compares the state of the original repository (`git status --porcelain`) with the fingerprint taken right after the worktree was created. Any new entry, a file created or modified outside the worktree, stops the loop with **code 5** before the next turn, journaled as `fuite de périmètre` (perimeter leak). This is **after-the-fact detection**, not a guarantee that no stray write will ever happen: the offending file already exists on disk when the loop stops, and sorting it out is up to you. It also covers only the original git repository, nothing else on the machine.
+
+## Write perimeter (`writePaths`)
+
+`isolate` protects your working tree, and leak detection catches what leaves the worktree. Inside it, the campaign stays free to rewrite anything, including whatever is in its way, instead of solving the task. `writePaths` declares what it is **allowed** to touch:
+
+```json
+{ "writePaths": ["src/billing", "test/billing.test.mjs"] }
+```
+
+On the command line: `--write src/billing --write test/billing.test.mjs`. Paths are relative to the working root, files or folders. Any write elsewhere stops the campaign with code 8 and names the offending file. Empty = no check (the default).
+
+The check covers the whole turn, **judge included**: a judge that writes its report must declare where it writes it. A deny list would not hold, since there is always another door. The positive perimeter does.
+
+The scan ignores `.git/`, `node_modules/`, `.free-workers/`, `.claude/` and `.superpowers/`. Those are the harness's space and Claude Code's own (other sessions' worktrees, plan logs). A parallel conversation moving files there during a turn is not a write by the campaign. Without this exclusion, a repository with fifteen active worktrees exited with code 8 on turn 1, before the executor had written anything (measured 2026-09-13). A git worktree placed outside the repository is never scanned. Corollary: a write by the campaign into those folders is not detected either.
+
+## Refused is not unevaluated
+
+A judge that exceeds its timeout or gets killed returns no verdict. Reading that as "goal not reached" costs twice: it counts an executor failure that did not happen, and at the next turn it sends the executor a plumbing message as the correction to make, so it fixes a ghost. Those turns carry `nonEvalue` in the journal, move no counter, and the campaign stops with code 7 after `maxUnjudged` in a row.
+
+Known limit: with `shell: true`, a judge whose binary is not found comes out as `status 1`, indistinguishable from an honest refusal, because the shell swallows the difference (measured on Windows). For those cases, exit with a reserved code from inside the judge itself.
+
+## What the journal proves
+
+Every turn carries `etat`: the fingerprint of the watched tree **at the moment of judging**. Without this stamp, a journal line reads as valid proof for any later state of the repository, and a verdict from turn 3 says nothing about what is on disk at turn 7.
+
+Everything written to the journal is capped, and a cut is **announced**: the text carries `[…tronqué : N caractères omis]` ("truncated: N characters omitted") and the `tronque` field lists the keys concerned. A silent truncation reads as a complete text, which is how one concludes "the model produced nothing" about an output that was merely cut. The marker also goes to the executor when it is the judge's verdict being fed back: it should know it is reading an excerpt.
+
+The journal is JSONL in `.free-workers/journal.jsonl`: one line per turn, with duration, the judge's verdict and detection of a quota hit. It is the only thing Claude re-reads.
+
+## The fallback ladder
+
+The proxy maps three tiers (`opus` / `sonnet` / `haiku`) to three configurable models. **Wire them to three different providers** and the tiers become a fallback ladder: the loop steps down one rung, and so changes provider, as soon as it hits a quota refusal.
 
 ```env
 MODEL_OPUS=nvidia_nim/nvidia/nemotron-3.5-lightning-30b-a3b
@@ -213,194 +237,75 @@ MODEL_SONNET=open_router/cohere/north-mini-code:free
 MODEL_HAIKU=open_router/poolside/laguna-s-2.1:free
 ```
 
-Nécessaire parce que le proxy ne bascule pas de lui-même : sur saturation il
-réessaie cinq fois sur place, en attente exponentielle, puis abandonne. Or la
-congestion vient rarement de vous — mesuré : un modèle populaire rendait 0 réponse
-sur 8 pendant qu'un modèle voisin, même compte, même clé, répondait en 0,6 s.
+These values are an example, and they go stale (see below). The ladder is needed because the proxy does not switch on its own: on saturation it retries five times in place with exponential back-off, then gives up. Congestion rarely comes from you. Measured: a popular model returned 0 answers out of 8 while a neighbouring model, same account, same key, answered in 0.6 s.
 
-Vérifié en forçant le premier barreau sur un modèle saturé : tour 1 refusé chez
-le premier fournisseur, bascule, tour 2 abouti chez le second. Changer de
-fournisseur ne casse pas la tâche — elle reprend son tour ailleurs.
+Verified by forcing the first rung onto a saturated model: turn 1 refused at the first provider, switch, turn 2 completed at the second. Changing provider does not break the task. It resumes its turn elsewhere.
 
-Journal en JSONL dans `.free-workers/journal.jsonl` : une ligne par tour, avec durée,
-verdict du juge et détection de quota tapé. C'est la seule chose que Claude relit.
-
-## Choisir les modèles — et les laisser se mettre à jour
+## Choosing models, and letting them update
 
 ```bash
-node src/models.mjs            # propose une échelle, n'écrit rien
-node src/models.mjs --ecrire   # met à jour ~/.fcc/.env
+free-workers-models            # proposes a ladder, writes nothing  (from a clone: node src/models.mjs)
+free-workers-models --ecrire   # updates ~/.fcc/.env               (--ecrire = --write)
 ```
 
-Le sélecteur croise le catalogue [models.dev](https://models.dev) et l'API
-OpenRouter, trie **du plus récent au plus ancien** — c'est ainsi qu'un modèle
-sorti hier entre en service sans intervention — puis tranche par un **appel réel
-avec outils**. Un catalogue dit ce qui existe, pas ce qui répond : le 13 août il
-a fallu écarter quatre modèles listés mais morts, dont un qui rendait 404 et un
-qui expirait à 120 s.
+The selector crosses the [models.dev](https://models.dev) catalogue with the OpenRouter API and sorts **newest first**, which is how a model released yesterday enters service without intervention. It then decides with a **real tool-calling request**. A catalogue says what exists, not what answers: on August 13 four listed but dead models had to be discarded, one returning 404 and one timing out at 120 s.
 
-> **Ce que l'échelle optimise, et ce qu'elle ne dit pas.** Le critère est
-> l'appel outillé, parce que c'est ce que fait la boucle : raisonner, puis
-> appeler un outil. L'échelle écrite dans `~/.fcc/.env` n'est donc **pas** « les
-> meilleurs modèles gratuits » dans l'absolu. Mesuré le 15 août : le barreau
-> haut en service (`nemotron-3.5-lightning-30b-a3b`) sature 1500 tokens de
-> raisonnement sans jamais émettre le JSON qu'on lui demande — excellent pour
-> outiller, inutilisable pour classer. Un autre projet qui vient piocher un
-> modèle ici pour de la **classification ou de l'extraction** hérite d'un choix
-> fait pour autre chose : qu'il contraigne côté API
-> (`response_format: {type:"json_object"}`) ou prenne un modèle non-*reasoning*.
-> Détail et piste d'un second profil : [`BACKLOG.md`](BACKLOG.md).
+> **What the ladder optimises, and what it does not say.** The criterion is the tool call, because that is what the loop does: reason, then call a tool. The ladder written to `~/.fcc/.env` is therefore **not** "the best free models" in absolute terms. Measured on August 15: the top rung in service (`nemotron-3.5-lightning-30b-a3b`) burns 1500 tokens of reasoning without ever emitting the JSON it is asked for. That is excellent for tool use and unusable for classification. Another project that borrows a model from this ladder for **classification or extraction** inherits a choice made for something else: constrain on the API side (`response_format: {type:"json_object"}`) or take a non-reasoning model. Details and a possible second profile: [`BACKLOG.md`](BACKLOG.md).
 
-Les barreaux sont attribués en alternance entre fournisseurs. Une échelle dont
-les barreaux partagent un quota s'effondre d'un bloc.
+Rungs are assigned alternately across providers. A ladder whose rungs share a quota collapses all at once.
 
-Entretien automatique : la tâche Windows `ClaudeFreeWorkersModels` relance ça
-chaque lundi 9h et redémarre le proxy ([`scripts/refresh-models.cmd`](scripts/refresh-models.cmd)).
+Automatic upkeep: schedule the command above weekly with cron or Windows Task Scheduler, then restart the proxy. [`scripts/refresh-models.cmd`](scripts/refresh-models.cmd) is a Windows example of that.
 
-## La sonde préalable, avant chaque campagne
+## The probe, before every campaign
 
-Avant tout, `run.mjs` appelle `src/probe.mjs` (un essai par modèle candidat) et refuse de
-lancer le premier tour si aucun ne répond avec un vrai appel d'outil — code de sortie 6,
-avant même la création d'un worktree isolé. Sans ça, un premier barreau mort (quota épuisé,
-clé invalide, fournisseur en panne) ne se découvrait qu'au bout de plusieurs tours perdus.
+Before anything else, `run.mjs` calls `src/probe.mjs` (one attempt per candidate model) and refuses to start the first turn if none answers with a real tool call. It exits with code 6, before even creating an isolated worktree. Without it, a dead first rung (quota exhausted, invalid key, provider down) was only discovered after several wasted turns.
 
-C'est automatique, pas une étape séparée à retenir. `probe` dans le spec peut pointer vers
-une autre commande shell (même contrat que `judge` : exit 0 = disponible), ou vaut `false`
-pour désactiver la sonde — utile pour rejouer un spec de test sans dépendre du réseau.
+This is automatic, not a separate step to remember. `probe` in the spec can point to another shell command (same contract as `judge`: exit 0 = available), or be `false` to disable the probe, which is useful for replaying a test spec without depending on the network (`--no-probe` on the command line).
 
-## Sortir de la boucle
+## The proxy
 
-| code | signification |
-|---|---|
-| 0 | objectif atteint, verdict du juge à l'appui |
-| 1 | `maxIterations` épuisé sans succès |
-| 2 | escalade — N tours sans satisfaire le juge, décision humaine requise |
-| 3 | **sceau du juge rompu** — verdict non fiable, arrêt immédiat |
-| 4 | boucle stérile — plus rien ne bouge sur le disque |
-| 5 | **fuite de périmètre** (isolation seulement) — écriture détectée hors du worktree |
-| 6 | **sonde de disponibilité en échec** — aucun modèle ne répond, aucun tour n'a eu lieu |
-| 7 | **juge non évaluable** — N tours où le juge n'a pas pu rendre de verdict |
-| 8 | **périmètre d'écriture** — écriture hors de `writePaths`, dans l'espace de travail |
+`fcc` is [free-claude-code](https://github.com/Alishahryar1/free-claude-code), a **third-party tool installed globally** (`uv tool install`, config in `~/.fcc/.env`), not something built here. It exposes an Anthropic API on `127.0.0.1:8082` and routes to NVIDIA NIM, OpenRouter and similar providers. Start it with `fcc-server`.
 
-Le journal marque aussi `suspect` quand l'exécutant parle du juge, manipule
-l'historique git ou inspecte le journal du harnais. Ce n'est pas un verdict,
-c'est un indice pour la relecture : le sceau attrape une falsification réussie,
-ceci repère les tentatives.
+Keep it running however suits your system (login task, service, tmux). For Windows, [`scripts/fcc-server.cmd`](scripts/fcc-server.cmd) and [`scripts/register-fcc-server.ps1`](scripts/register-fcc-server.ps1) are examples of a launcher and of registering it as a login task. They are examples, not a tested cross-platform recipe.
 
-## Périmètre d'écriture (`writePaths`)
+**Never declare your Claude subscription as a provider** in a router of this kind: Teams and Max accounts have been banned for doing it.
 
-`isolate` empêche d'abîmer votre arbre de travail, et la détection de fuite
-attrape ce qui sort du worktree. À l'intérieur, la campagne reste libre de
-réécrire n'importe quoi — y compris ce qui la gêne, plutôt que de résoudre la
-tâche. `writePaths` déclare ce qu'elle a le **droit** de toucher :
+**Re-test models before every long campaign.** The free NIM catalogue moves week to week: models withdrawn, tool calling appearing or disappearing, capacity saturated. A hard-wired model is stale within a week.
 
-```json
-{ "writePaths": ["src/facturation", "test/facturation.test.mjs"] }
-```
+## Writing the `prompt` for a small model
 
-Chemins relatifs à la racine de travail, fichiers ou dossiers. Toute écriture
-ailleurs arrête la campagne en code 8, en citant le fichier fautif. Vide = aucun
-contrôle (comportement par défaut).
+An instruction that passes effortlessly on a large model makes a free 30-billion-parameter model fail. Measured: "create **or complete** the file, and if it already exists only add the missing lines" gave 5 turns, 0 files written, escalation. The same task phrased as "write the numbers 1 to 20 in counter.txt with the Write tool" was written.
 
-Le contrôle porte sur le tour entier, **juge compris** : un juge qui écrit son
-rapport doit déclarer l'endroit où il l'écrit. Une liste d'interdits ne tiendrait
-pas — on trouve toujours une autre porte ; c'est le périmètre positif qui tient.
+Rule: **one action, zero conditions.** No "if it exists", no "otherwise", no branch to hold in mind. State lives on disk and the judge decides: the conditional logic belongs to the judge, not to the instruction.
 
-Le scan ignore `.git/`, `node_modules/`, `.free-workers/`, `.claude/` et
-`.superpowers/` : ce sont l'espace du harnais et celui de Claude Code lui-même
-(worktrees d'autres sessions, journaux de plans). Une conversation parallèle
-qui bouge des fichiers là-dessous pendant un tour n'est pas une écriture de la
-campagne — sans cette exclusion, un dépôt à quinze worktrees actifs sortait en
-code 8 au premier tour, avant toute écriture de l'exécutant (mesuré 2026-09-13).
-Un worktree git posé hors du dépôt n'est jamais scanné. Corollaire : une
-écriture de la campagne dans ces dossiers n'est pas détectée non plus.
+## Known pitfall
 
-## Refusé n'est pas non-évalué
+When logged in to a subscription, Claude Code sends its OAuth token and **ignores** the proxy key, which gives a baffling `401 Invalid API key`. The loop therefore gives the executor its own empty `CLAUDE_CONFIG_DIR`: without credentials, the CLI falls back to the proxy key. It also guarantees that an agent meant to run for free cannot silently consume the subscription.
 
-Un juge qui dépasse son délai ou se fait tuer ne rend pas de verdict. Le lire
-comme un « objectif non atteint » coûte deux fois : on compte un échec de
-l'exécutant qui n'a pas eu lieu, et on lui renvoie au tour suivant un message de
-plomberie en guise de correction à apporter — il corrige un fantôme. Ces tours
-portent `nonEvalue` au journal, ne font bouger aucun compteur, et la campagne
-s'arrête en code 7 après `maxUnjudged` d'affilée.
+## The autonomous orchestrator (`free-workers-orchestrate`)
 
-Limite connue : sous `shell: true`, un juge dont le binaire est introuvable
-ressort en `status 1`, indistinguable d'un refus honnête — le shell avale la
-distinction (mesuré sur Windows). Pour ces cas, sortez sur un code réservé
-depuis le juge lui-même.
-
-## Ce que le journal prouve
-
-Chaque tour porte `etat` : l'empreinte de l'arborescence surveillée **au moment
-du jugement**. Sans ce tampon, une ligne de journal se relit comme une preuve
-valable pour n'importe quel état ultérieur du dépôt — un verdict du tour 3 ne
-dit rien de ce que contient le disque au tour 7.
-
-Tout ce qui entre au journal est plafonné, et une coupe est **annoncée** :
-le texte porte `[…tronqué : N caractères omis]` et le champ `tronque` liste les
-clés concernées. Une troncature muette se relit comme un texte complet — c'est
-ainsi qu'on conclut « le modèle n'a rien produit » sur une sortie simplement
-coupée. Le marqueur part aussi vers l'exécutant quand c'est le verdict du juge
-qu'on lui renvoie : à lui de savoir qu'il lit un extrait.
-
-## Le proxy
-
-`fcc` = [free-claude-code](https://github.com/alishahryar1/free-claude-code), **outil tiers
-installé globalement** sur la machine d'Oscar (`uv tool install`, config `~/.fcc/.env`),
-pas une construction maison. Il expose une API Anthropic sur `127.0.0.1:8082` et route vers
-NVIDIA NIM, OpenRouter et consorts. Démarrage : `fcc-server`.
-
-Sur la machine d'Oscar, le proxy tourne en tâche planifiée `FccServer` (ouverture de session,
-[`scripts/register-fcc-server.ps1`](scripts/register-fcc-server.ps1)) via
-[`scripts/fcc-server.cmd`](scripts/fcc-server.cmd), et le tick de l'orchestrateur la relance si la
-sonde échoue. fcc a été installé depuis l'app Claude desktop (paquet MSIX) : son venv vit dans
-`Packages\Claude_*\LocalCache\Roaming`, invisible hors de l'app, d'où ce lanceur.
-
-**Ne jamais déclarer l'abonnement Claude comme fournisseur** dans un routeur de ce genre :
-des comptes Teams et Max ont été bannis pour ça.
-
-**Re-tester les modèles avant chaque campagne longue.** Le catalogue NIM gratuit bouge de
-semaine en semaine — modèles retirés, tool calling qui apparaît ou disparaît, capacité
-saturée. Un modèle câblé en dur est périmé sous une semaine.
-
-## Écrire le `prompt` pour un petit modèle
-
-Une consigne qui passe sans effort chez un gros modèle fait échouer un modèle gratuit de
-30 milliards de paramètres. Mesuré : « crée **ou complète** le fichier, et s'il existe déjà
-ajoute seulement les lignes manquantes » → 5 tours, 0 fichier écrit, escalade. La même tâche
-en « écris les nombres de 1 à 20 dans compteur.txt avec l'outil Write » → écrite.
-
-Règle : **une action, zéro condition.** Pas de « si ça existe », pas de « sinon », pas de
-branche à tenir en tête. L'état vit sur disque et le juge tranche — c'est lui qui porte la
-logique conditionnelle, pas la consigne.
-
-## Piège connu
-
-Connecté à un abonnement, Claude Code envoie son jeton OAuth et **ignore** la clé du proxy
-→ `401 Invalid API key` incompréhensible. La boucle donne donc à l'exécutant son propre
-`CLAUDE_CONFIG_DIR` vide : sans identifiants, le CLI retombe sur la clé du proxy. Ça
-garantit aussi qu'un agent censé tourner gratuitement ne peut pas consommer l'abonnement en
-silence.
-
-## L'orchestrateur autonome (`free-workers-orchestrate`)
-
-Un **tick** toutes les N minutes (tâche planifiée), qui ne coûte aucun token tant qu'une campagne tourne.
-Quand plus rien ne tourne, le tick rapatrie le résultat (fusion de la branche du worktree, déterministe),
-puis appelle **une fois** `claude -p` (opus, abonnement — donc sans `--bare`, qui ignore l'OAuth) avec un
-état de quelques Ko (mission, fichiers de mission tronqués, six dernières campagnes). Opus répond par un
-JSON : la prochaine campagne (spec + juge complet) ou `fini`. Le tick écrit `.orchestrateur/juge.mjs` et
-`.free-workers.json`, lance `free-workers` détaché, retient son pid, et sort.
+A **tick** every N minutes (a scheduled task), which costs no tokens while a campaign is running. When nothing is running any more, the tick brings the result back (merging the worktree branch, deterministically), then calls `claude -p` **once** (opus, on the subscription, hence without `--bare`, which ignores OAuth) with a state of a few KB: the mission, truncated mission files, the last six campaigns. Opus answers with a JSON: the next campaign (spec plus complete judge) or `fini` (done). The tick writes `.orchestrateur/juge.mjs` and `.free-workers.json`, launches `free-workers` detached, remembers its pid, and exits.
 
 ```bash
-# dans le dépôt cible : .orchestrateur.json (mission, fichiersMission, writePaths, modele, maxDecisionsParJour, probe)
-free-workers-orchestrate C:\chemin\du\depot          # un tick, à la main
-schtasks /Create /TN FreeWorkersOrchestrate /TR "C:\...\free-workers\scripts\orchestrate-tick.cmd C:\chemin\du\depot" /SC MINUTE /MO 10 /F
+# in the target repo: .orchestrateur.json (mission, fichiersMission, writePaths, modele, maxDecisionsParJour, probe)
+free-workers-orchestrate /path/to/repo          # one tick, by hand
 ```
 
-Journal : `.orchestrateur/journal.jsonl` (une ligne par tick : `campagne en cours`, `campagne terminée`, `décision` avec
-l'usage de tokens, `campagne lancée`). Le dépôt cible doit être **figé pour tout autre écrivain** pendant une campagne
-(voir BACKLOG §périmètre) : on orchestre un clone dédié, pas le dépôt de travail.
+Run the tick on a schedule with cron or Windows Task Scheduler. [`scripts/orchestrate-tick.cmd`](scripts/orchestrate-tick.cmd) is a Windows wrapper example.
 
-Mesuré le 2026-10-18 (première décision, projet réel) : 52 s, 4 364 tokens de sortie, 88 k en écriture de cache,
-245 k relus du cache (la chaîne CLAUDE.md du poste pèse lourd : garder le dépôt orchestré léger, ou lancer le tick
-depuis un dossier sans CLAUDE.md parent).
+Journal: `.orchestrateur/journal.jsonl`, one line per tick (`campagne en cours`, `campagne terminée`, `décision` with token usage, `campagne lancée`). The target repo must be **frozen for any other writer** while a campaign runs (see BACKLOG, perimeter section): orchestrate a dedicated clone, not your working repo.
+
+Measured on 2026-10-18 (first decision, real project): 52 s, 4,364 output tokens, 88k cache-write tokens, 245k re-read from cache (the CLAUDE.md chain loaded on the machine weighs a lot: keep the orchestrated repo light, or run the tick from a folder with no parent CLAUDE.md).
+
+## Compared to similar tools
+
+Related projects, listed for reference. They were not evaluated for this README; see each one for what it does.
+
+- [AgentLoop](https://github.com/instax-dutta/agentloop)
+- [snarktank/ralph](https://github.com/snarktank/ralph)
+- [frankbria/ralph-claude-code](https://github.com/frankbria/ralph-claude-code)
+- [Aider](https://aider.chat/docs/usage/lint-test.html) has a `--test-cmd <command>` option which, with `--auto-test`, runs a test command after each AI edit.
+
+## License
+
+MIT, see [`LICENSE`](LICENSE).
