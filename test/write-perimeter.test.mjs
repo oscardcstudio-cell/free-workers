@@ -4,7 +4,7 @@
 // La détection de fuite (`isolate-leak.test.mjs`) ne voit que ce qui sort du
 // worktree. À l'intérieur, la campagne restait libre de réécrire n'importe
 // quoi — typiquement faire taire ce qui gêne plutôt que résoudre la tâche
-// (incident Mecene 2026-08-14 : mandat « corriger deux contrastes », fondus
+// (incident réel 2026-08-14 : mandat « corriger deux contrastes », fondus
 // d'apparition supprimés pour faire passer un test). Une liste d'interdits ne
 // tient pas : on trouve toujours une autre porte. On déclare donc ce que la
 // campagne a le DROIT de toucher, et tout le reste l'arrête en code 8.

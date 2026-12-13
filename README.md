@@ -182,7 +182,7 @@ Le juge doit être suivi par git pour exister dans le worktree.
 
 **Ce que l'isolation garantit vraiment — et ce qu'elle ne garantit pas.**
 `isolate` fixe le répertoire de travail de l'exécutant, il ne confine pas ses
-écritures : un chemin absolu en sort. Mesuré le 2026-08-13 (campagne Mecene) —
+écritures : un chemin absolu en sort. Mesuré le 2026-08-13 (campagne réelle) —
 un exécutant qui cherchait son propre fichier a fini par écrire dans le vrai
 dépôt, hors du worktree, sans que rien ne le signale. L'exécutant tourne avec
 `--dangerously-skip-permissions` (nécessaire en headless : sans lui le CLI
@@ -401,6 +401,6 @@ Journal : `.orchestrateur/journal.jsonl` (une ligne par tick : `campagne en cour
 l'usage de tokens, `campagne lancée`). Le dépôt cible doit être **figé pour tout autre écrivain** pendant une campagne
 (voir BACKLOG §périmètre) : on orchestre un clone dédié, pas le dépôt de travail.
 
-Mesuré le 2026-10-18 (première décision, projet after-you) : 52 s, 4 364 tokens de sortie, 88 k en écriture de cache,
+Mesuré le 2026-10-18 (première décision, projet réel) : 52 s, 4 364 tokens de sortie, 88 k en écriture de cache,
 245 k relus du cache (la chaîne CLAUDE.md du poste pèse lourd : garder le dépôt orchestré léger, ou lancer le tick
 depuis un dossier sans CLAUDE.md parent).

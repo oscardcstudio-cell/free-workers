@@ -2,7 +2,7 @@
 // Les dossiers de Claude Code (`.claude/`, `.superpowers/`) ne comptent pas comme
 // écritures de la campagne : d'autres sessions y travaillent en parallèle, et un
 // périmètre qui les voit arrête la boucle en code 8 avant le premier tour utile
-// (mesuré Mecene 2026-09-13). Même harnais que write-perimeter.test.mjs : le juge
+// (mesuré en usage réel 2026-09-13). Même harnais que write-perimeter.test.mjs : le juge
 // simule l'écriture, mais ici seulement dans ces dossiers — la boucle ne doit PAS
 // sortir en 8.
 //

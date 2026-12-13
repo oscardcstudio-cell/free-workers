@@ -85,7 +85,7 @@ const {
   // Chemins (relatifs à la racine) que d'AUTRES processus écrivent pendant la
   // campagne et qui ne doivent compter ni comme écriture de l'exécutant ni comme
   // fuite : journaux de hooks d'autres sessions Claude Code sur le même dépôt.
-  // Mesuré Mecene 2026-09-13 : `.planning/logs/drain-notes.log` réécrit par une
+  // Mesuré en usage réel 2026-09-13 : `.planning/logs/drain-notes.log` réécrit par une
   // autre conversation → sortie 8 au tour 1. À déclarer explicitement, jamais
   // déduit de .gitignore (un `.env` ignoré par git reste une écriture à dénoncer).
   ignorePaths = [],
@@ -155,7 +155,7 @@ const DEPART = dirname(SPEC_PATH)
 // ── Sonde de disponibilité, avant le premier tour ───────────────────────────
 // Sans ça, un premier barreau mort (quota épuisé, clé invalide, fournisseur en
 // panne) ne se découvre qu'au bout de plusieurs tours perdus — mesuré,
-// campagne Mecene 2026-08-13. On réutilise la sonde existante (src/probe.mjs :
+// campagne réelle 2026-08-13. On réutilise la sonde existante (src/probe.mjs :
 // un vrai appel d'outil sur des modèles candidats) plutôt que d'en écrire une
 // seconde. Avant même la création d'un worktree : inutile d'isoler une
 // campagne qui ne pourra pas tourner.
@@ -231,7 +231,7 @@ if (isolate) {
 
   // Empreinte de départ : ce que `git status --porcelain` montre dans le dépôt
   // AVANT tout tour. `isolate` fixe le répertoire courant, il ne confine rien —
-  // un chemin absolu écrit toujours dans le vrai dépôt (mesuré, campagne Mecene
+  // un chemin absolu écrit toujours dans le vrai dépôt (mesuré, campagne réelle
   // 2026-08-13). On ne peut pas empêcher ça sans bac à sable au niveau OS ; on le
   // détecte donc en comparant cette empreinte à chaque tour. `.free-workers/` est
   // ignoré : le journal y vit délibérément, hors du worktree, ce n'est pas une
@@ -285,7 +285,7 @@ const sceauRompu = () => {
 // vide. On prend une empreinte de l'arborescence (chemins + tailles + dates) et
 // on la compare d'un tour à l'autre.
 // `.claude` et `.superpowers` : espace de Claude Code lui-même — worktrees d'AUTRES
-// sessions, journaux de plans. Mesuré le 2026-09-13 (Mecene, 15 worktrees actifs) :
+// sessions, journaux de plans. Mesuré le 2026-09-13 (projet réel, 15 worktrees actifs) :
 // deux runs arrêtés en code 8 au tour 1, avant toute écriture de l'exécutant, sur
 // des fichiers que d'autres conversations bougeaient sous `.claude/worktrees/`.
 const IGNORE = new Set(['.git', 'node_modules', '.free-workers', '.claude', '.superpowers'])
@@ -387,7 +387,7 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
 // Où est le vrai binaire `claude` ? Sans shell, Node ne résout que les `.exe` : sur une
 // machine où le CLI vient de npm (`claude.cmd` qui appelle
 // `node_modules/@anthropic-ai/claude-code/bin/claude.exe`), `spawn('claude')` rend
-// ENOENT (mesuré le 2026-10-17, campagne after-you). On cherche donc l'exe lui-même.
+// ENOENT (mesuré le 2026-10-17, campagne réelle). On cherche donc l'exe lui-même.
 // Surcharge possible : FREE_WORKERS_CLAUDE=<chemin complet de l'exécutable>.
 let CLAUDE_BIN = null
 function resoudreClaude() {
@@ -414,7 +414,7 @@ function runWorker(model, consigne) {
       // `--bare` : pas de hooks, pas de CLAUDE.md auto-découverts, pas d'auto-memory,
       // et l'auth Anthropic se limite strictement à ANTHROPIC_API_KEY (OAuth jamais lu).
       // Sans lui, l'exécutant lancé dans un dépôt chargeait toute la chaîne CLAUDE.md
-      // du projet hôte (52 Ko sur Mecene, 2026-09-13) : Groq répondait 413, Gemini
+      // du projet hôte (52 Ko sur un projet réel, 2026-09-13) : Groq répondait 413, Gemini
       // tapait son quota d'entrée au tour 1, et nemotron se perdait dans ce contexte
       // (« the user just gave the environment and CLAUDE.md files, they haven't
       // asked me to do a task yet ») — trois tours stériles, zéro fichier écrit.
@@ -562,7 +562,7 @@ while (maxIterations === 0 || iteration < maxIterations) {
   }
 
   // Fuite de périmètre : `isolate` fixe le répertoire courant, il ne confine
-  // pas les écritures — un chemin absolu en sort (mesuré, campagne Mecene
+  // pas les écritures — un chemin absolu en sort (mesuré, campagne réelle
   // 2026-08-13). On ne peut pas le garantir sans bac à sable OS ; on le détecte
   // donc en comparant l'état du dépôt d'origine à l'empreinte de départ. Toute
   // entrée nouvelle = quelque chose a été écrit hors du worktree. On s'arrête
@@ -571,7 +571,7 @@ while (maxIterations === 0 || iteration < maxIterations) {
     const actuel = statutDepot()
     let fuite = [...actuel].filter((l) => !empreinteDepotDepart.has(l))
     // Fuite récupérable : un fichier NEUF, dans le périmètre déclaré, écrit à la racine du dépôt au
-    // lieu du worktree. Cas dominant mesuré le 2026-10-29/30 (P1, P4, after-you : une campagne sur
+    // lieu du worktree. Cas dominant mesuré le 2026-10-29/30 (deux projets réels : une campagne sur
     // deux arrêtée ainsi, fichier pourtant juste). On le déplace dans le worktree et le juge tranche.
     if (writePaths.length) {
       const rapatries = []
@@ -625,12 +625,12 @@ while (maxIterations === 0 || iteration < maxIterations) {
   // campagne écrit-elle là où elle a dit ? », et un juge qui va gratter ailleurs
   // que dans sa zone déclarée est un juge qu'on avait mal compris.
   if (writePaths.length) {
-    // Chemin absolu aplati : sur Windows, un exécutant qui passe un chemin absolu (C:\dev\...\theorie\v2\04-droit.md)
+    // Chemin absolu aplati : sur Windows, un exécutant qui passe un chemin absolu (<projet>\docs\v2\04-section.md)
     // à son outil Write voit parfois le fichier atterrir à la RACINE sous un nom où les
-    // séparateurs ont disparu (« C:devclaude…theoriev204-droit.md »). Ce n'est pas une
+    // séparateurs ont disparu (« C:devclaude…docsv204-section.md »). Ce n'est pas une
     // fuite : le contenu est bon, seul le nom est cassé. On le remet à la place visée
     // quand elle se reconnaît (le nom aplati se termine par un dossier déclaré + un nom
-    // de fichier), et on le journalise — mesuré trois fois le 2026-10-17 (campagne after-you).
+    // de fichier), et on le journalise — mesuré trois fois le 2026-10-17 (campagne réelle).
     const aplatis = cheminsTouches(scanTour, scan).filter((p) => !p.includes('/') && !p.includes('\\') && /^C[^A-Za-z0-9]?dev/i.test(p))
     for (const p of aplatis) {
       const plat = (x) => x.replace(/[^A-Za-z0-9._-]/g, '').toLowerCase()
@@ -681,7 +681,7 @@ while (maxIterations === 0 || iteration < maxIterations) {
   const rateLimited = /\b429\b|rate.?limit|quota|too many requests/i.test(blob)
   // Même traitement pour une requête refusée parce que trop grosse (413, « Request
   // too large », « context length ») : ce barreau ne peut pas porter ce contexte,
-  // attendre ou réessayer n'y changera rien. Mesuré le 2026-09-13 (Groq, Mecene) :
+  // attendre ou réessayer n'y changera rien. Mesuré le 2026-09-13 (Groq, projet réel) :
   // trois tours identiques puis « boucle stérile », sans jamais tenter le barreau
   // suivant.
   const tropGros = /\b413\b|too large|payload too large|context.?length|maximum context/i.test(blob)

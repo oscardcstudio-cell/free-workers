@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // free-workers-orchestrate — un tick d'orchestration autonome.
 //
-// Doctrine (CLAUDE.md) : le CLI Claude orchestre, il n'exécute pas. Ici l'orchestrateur est
+// Doctrine : le CLI Claude orchestre, il n'exécute pas. Ici l'orchestrateur est
 // `claude -p` sur opus, appelé LE MOINS POSSIBLE : seulement quand aucune campagne ne tourne
 // et qu'une décision est due. Tout le reste est déterministe et ne coûte aucun token :
 // surveiller la campagne en cours, rapatrier son résultat, journaliser, relancer.
@@ -13,7 +13,7 @@
 // Config : <cible>/.orchestrateur.json
 //   { "mission": "texte lu par opus à chaque décision",
 //     "fichiersMission": ["PROGRAMME.md", ...],   // lus et passés à opus (tronqués)
-//     "writePaths": ["theorie/"],                 // périmètre imposé aux campagnes
+//     "writePaths": ["docs/"],                 // périmètre imposé aux campagnes
 //     "modele": "opus", "maxDecisionsParJour": 24, "maxCaracteresContexte": 12000 }
 
 import { spawn, spawnSync, execSync } from 'node:child_process'
@@ -44,8 +44,8 @@ if (pull.status !== 0) spawnSync('git', ['rebase', '--abort'], { cwd: CIBLE })
 if (!existsSync(CONF_PATH)) {
   console.error(`orchestrate : ${CONF_PATH} introuvable.\n\nExemple :\n` + JSON.stringify({
     mission: 'Consolider la théorie du projet, un fichier par campagne.',
-    fichiersMission: ['theorie/PROGRAMME.md'],
-    writePaths: ['theorie/'],
+    fichiersMission: ['docs/PROGRAMME.md'],
+    writePaths: ['docs/'],
     modele: 'opus', maxDecisionsParJour: 24,
   }, null, 2))
   process.exit(64)

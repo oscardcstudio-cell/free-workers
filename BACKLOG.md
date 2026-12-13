@@ -5,7 +5,7 @@ pas une idée d'amélioration en l'air.
 
 ## `maxConsecutiveFailures` (déf. 5) escalade à tort sur une campagne multi-items incrémentale [2026-08-17]
 
-Mesuré sur campagne subvention_match (extraction 188 pages, 1 item écrit/tour, judge exit 0
+Mesuré sur campagne réel (extraction 188 pages, 1 item écrit/tour, judge exit 0
 seulement à 188/188) : escalade code 2 après exactement 5 tours, alors que 3 items venaient
 d'être écrits (`aBouge:true` à chaque tour). Cause : `consecutiveFailures` s'incrémente sur
 tout `judgeExit!==0` (`src/run.mjs:490`), sans regarder `aBouge` — sur ce genre de campagne le
@@ -84,11 +84,11 @@ worktree lui-même sont filtrés du diff, ce sont des écritures attendues). Vé
 README corrigé pour ne plus promettre « l'arbre n'est jamais touché ».
 
 Le README promet « votre arbre de travail n'est jamais touché ». Mesuré faux le 2026-08-13,
-campagne Mecene : le worktree ne fait que fixer le répertoire courant, et un chemin absolu en
+campagne réelle : le worktree ne fait que fixer le répertoire courant, et un chemin absolu en
 sort. Le transcript de l'exécutant, tour 3 :
 
 ```
-Write → C:\dev\claude\oscardcstudio\subvention_match\tests\montant.test.ts
+Write → <projet>\tests\montant.test.ts
 ```
 
 Le dépôt principal, pas le worktree. Le fichier y est resté après la fin de la campagne. À
@@ -131,7 +131,7 @@ redécouverte à chaque fois.
 
 ## Le worktree n'est jamais un dossier de confiance — l'exécutant perd ses outils
 
-Bloquant constaté au premier tour réel, campagne Mecene du 2026-08-13. Le journal :
+Bloquant constaté au premier tour réel, campagne réelle du 2026-08-13. Le journal :
 
 ```
 "aBouge": false,
@@ -171,7 +171,7 @@ est ensuite lue comme « les meilleurs modèles gratuits », sans mention de ce 
 ont été élus. Un projet qui vient y chercher un modèle de **classification** hérite d'un
 choix fait pour l'agentique sans le savoir.
 
-Mesuré le 2026-08-15 (projet subvention_match, tri de posts Reddit → JSON, 5 posts, **N=1
+Mesuré le 2026-08-15 (projet réel, tri de posts Reddit → JSON, 5 posts, **N=1
 par modèle** — signal, pas preuve) :
 
 | Modèle | Durée | Sortie | Tri |
@@ -192,7 +192,7 @@ changer le classement : `response_format: {type:"json_object"}` côté NIM.
 ## Améliorations captées en usage (drain 2026-08-14)
 - [x] [free-workers] termination processus enfants Windows robuste (bloc défaut durable) (capté 2026-08-13, projet claude) → traité 2026-08-14, voir §TRAITÉ « terminaison des processus enfants Windows »
 - [x] [free-workers] intégrer sonde modèles en health-check système pré-run (capté 2026-08-13, projet claude) → traité 2026-08-14, voir §TRAITÉ « sonde de disponibilité »
-- [ ] [free-workers] clarifier isolate=git only en README ; journal en repo principal pas worktree ; état survival sur échec exécutant (capté 2026-08-13, projet subvention_match)
+- [ ] [free-workers] clarifier isolate=git only en README ; journal en repo principal pas worktree ; état survival sur échec exécutant (capté 2026-08-13, projet réel)
 - [x] [free-workers] limites d'usage (spec JSON, juge shell manuel) sous-documentées. (capté 2026-08-14, projet claude) → traité 2026-08-14, README section « Le coût d'entrée » + exemple de juge minimal
 - [x] [free-workers] limites réelles (spec JSON, juge shell manuel) sous-documentées (capté 2026-08-14, projet claude) → doublon de la ligne précédente, même traitement
 - [x] [free-workers] README clarifié (détection hors périmètre, pas confinement faux). (capté 2026-08-14, projet claude) → déjà fait, commit 87719fa
@@ -200,7 +200,7 @@ changer le classement : `response_format: {type:"json_object"}` côté NIM.
 
 ## Améliorations captées en usage (drain 2026-08-14)
 - [ ] [free-workers] README inapplicable documenté honnêtement (capté 2026-08-14, projet claude)
-- [ ] [free-workers] BUG chemins Windows dans l'écriture des dumps raw : le chemin absolu du dossier cible (`C:\dev\...\subvention_match\.free-workers\raw\<hash>.html`) perd ses backslashes et devient un NOM DE FICHIER à la racine du repo (`devclaudeoscardcstudiosubvention_matchfree-workersraw<hash>.html`), plus un répertoire corrompu contenant un `:` littéral (`C:devclaude...raw`, encodage MSYS U+F03A) qui fait hanger `du`/`find` récursifs. Constaté le 2026-08-17 sur subvention_match (3 dumps + 1 dossier), nettoyé le 2026-08-19. Cause probable : chemin construit puis passé par une couche qui strip les `\` (double échappement JSON ou template string) avant `fs.writeFile`. Fix : path.join + vérifier existence du dossier parent, jamais de concat de string avec backslashes. (capté 2026-08-19, projet subvention_match)
+- [ ] [free-workers] BUG chemins Windows dans l'écriture des dumps raw : le chemin absolu du dossier cible (`<projet>\.free-workers\raw\<hash>.html`) perd ses backslashes et devient un NOM DE FICHIER à la racine du repo (`devclaudeoscardcstudiosubvention_matchfree-workersraw<hash>.html`), plus un répertoire corrompu contenant un `:` littéral (`C:devclaude...raw`, encodage MSYS U+F03A) qui fait hanger `du`/`find` récursifs. Constaté le 2026-08-17 sur subvention_match (3 dumps + 1 dossier), nettoyé le 2026-08-19. Cause probable : chemin construit puis passé par une couche qui strip les `\` (double échappement JSON ou template string) avant `fs.writeFile`. Fix : path.join + vérifier existence du dossier parent, jamais de concat de string avec backslashes. (capté 2026-08-19, projet réel)
 
 ## Campagne Auto-Polymarket du 2026-08-23 — 4 frictions mesurées
 
@@ -223,7 +223,7 @@ MIT). Quatre manques comblés dans la même session, un cinquième reste ouvert.
 
 **Comblé** — `writePaths` : périmètre positif d'écriture sur le disque surveillé, sortie code 8.
 Reprend `forbidden_tool_actions` de leurs cas de test, retourné en positif — leur liste est une
-liste d'interdits, et l'incident Mecene du 2026-08-14 a montré qu'un agent contourne une liste
+liste d'interdits, et l'incident réel du 2026-08-14 a montré qu'un agent contourne une liste
 d'interdits, pas un périmètre positif.
 
 **Comblé** — refusé ≠ non-évalué (champ `nonEvalue`, code 7, `judgeTimeoutSeconds` réglable).
@@ -264,20 +264,20 @@ totale en juin 2026) ne s'applique pas ici : il n'a pas de juge scripté.
 - [ ] **Le contrôle de périmètre compte les écritures du JUGE comme celles de l'exécutant.** Campagne du 2026-08-23, v0.6.0 : `writePaths: ["candidate/select.mjs"]`, et la boucle s'est arrêtée en code 8 sur `candidate/JOURNAL.md` — un fichier que **le juge** écrit à chaque verdict, jamais l'exécutant. Contournement immédiat : déclarer les sorties du juge dans `writePaths`, ce qui revient à autoriser l'exécutant à les écrire aussi, donc à affaiblir le périmètre pour une raison qui n'a rien à voir avec lui. Même classe que le garde anti-stérilité signalé plus haut : les deux confondent « le disque a bougé » avec « l'exécutant a agi ». **Piste commune aux deux** : prendre l'empreinte de l'espace de travail *avant* de lancer la commande de juge, et n'attribuer à l'exécutant que le delta antérieur.
 
 ## Améliorations captées en usage (drain 2026-09-15)
-- [ ] [free-workers] documenter critère sélection (optimisé agentique seul) + gap classification + upgrade path vers sélecteur par use case (capté 2026-08-16, projet subvention_match)
-- [ ] [free-workers] juge scripté insuffisant pour valeur-fausse-crédible, besoin passe juge Claude indépendant post-extraction (capté 2026-08-17, projet subvention_match)
+- [ ] [free-workers] documenter critère sélection (optimisé agentique seul) + gap classification + upgrade path vers sélecteur par use case (capté 2026-08-16, projet réel)
+- [ ] [free-workers] juge scripté insuffisant pour valeur-fausse-crédible, besoin passe juge Claude indépendant post-extraction (capté 2026-08-17, projet réel)
 - [ ] [free-workers] `maxConsecutiveFailures` config dangereuse pour campagnes multi-items (capté 2026-08-17, projet free-workers)
-- [ ] [free-workers] scrape stocke cache local seul, ne persiste rawText DB → risque intégrité, ajouter backup automatique (capté 2026-08-17, projet subvention_match)
-- [ ] [free-workers] tri pertinence posts + juge scripté (capacité demandée session précédente) (capté 2026-08-17, projet subvention_match)
-- [ ] [free-workers] capacité tri pertinence posts + juge scripté (demande en attente) (capté 2026-08-17, projet subvention_match)
-- [ ] [free-workers] grounding doit valider preuve du fait, pas juste existence citation (capté 2026-08-22, projet subvention_match)
+- [ ] [free-workers] scrape stocke cache local seul, ne persiste rawText DB → risque intégrité, ajouter backup automatique (capté 2026-08-17, projet réel)
+- [ ] [free-workers] tri pertinence posts + juge scripté (capacité demandée session précédente) (capté 2026-08-17, projet réel)
+- [ ] [free-workers] capacité tri pertinence posts + juge scripté (demande en attente) (capté 2026-08-17, projet réel)
+- [ ] [free-workers] grounding doit valider preuve du fait, pas juste existence citation (capté 2026-08-22, projet réel)
 - [ ] [free-workers] probe.mjs devrait refuser démarrage si clé API gratuite manquante (exit 6) (capté 2026-08-22, projet free-workers)
 - [ ] [free-workers] probe.mjs devrait refuser démarrage si clé API gratuite manquante (exit 6, au lieu de blocage silencieux). (capté 2026-08-22, projet free-workers)
 - [ ] [free-workers] probe.mjs devrait refuser démarrage si clé API gratuite manquante (exit 6) (capté 2026-08-22, projet free-workers)
 - [ ] [fcc] intégrer Gemini/Groq/Cerebras au sélecteur ; documenter quels gratuits marchent vraiment vs faux positifs. (capté 2026-08-22, projet free-workers)
 - [ ] [`fcc`] exposer mode "meilleur benchmark" aux côtés de "premier qui répond" (sélecteur trop cautéleux) (capté 2026-08-22, projet free-workers)
 - [ ] [`fcc`] détecter modèles étiquetés gratuit/inaccessibles (401) et les exclure avant sonde initiale (économise tours inutiles) (capté 2026-08-22, projet free-workers)
-- [ ] [free-workers] UX confusion possible (utilisateur pense "scrape = travail IA") → clarifier scope = travail LLM seulement, pas HTTP (capté 2026-08-22, projet subvention_match)
+- [ ] [free-workers] UX confusion possible (utilisateur pense "scrape = travail IA") → clarifier scope = travail LLM seulement, pas HTTP (capté 2026-08-22, projet réel)
 - [ ] [free-workers] catalogue modèles gratuits périme ~1 sem → besoin refresh/health-check auto (capté 2026-08-22, projet Auto_Polymarket)
 - [ ] [free-workers] archive des tentatives non implementee (capté 2026-08-22, projet Auto_Polymarket)
 - [ ] [free-workers] instrumenter tokens multi-jours (LangSmith candidate) (capté 2026-08-22, projet Auto_Polymarket)
@@ -304,13 +304,13 @@ contournement. À faire : §Le proxy du README → procédure d'installation com
 `src/probe.mjs` lit `NVIDIA_NIM_API_KEY` dans `~/.fcc/.env` et s'arrête net (« absent ») si elle manque — alors que fcc était
 configuré et opérationnel sur OpenRouter seul (15 modèles `:free`, provider `open_router: ready`). La sonde mesure un
 fournisseur précis, pas « le proxy répond-il », ce que le README annonce pourtant comme son rôle. Contournement sur la
-campagne after-you : `"probe": "sh scripts/sonde-proxy.sh"` (un POST `/v1/messages` sur le proxy, exit 0 si HTTP 200).
+campagne réelle : `"probe": "sh scripts/sonde-proxy.sh"` (un POST `/v1/messages` sur le proxy, exit 0 si HTTP 200).
 À faire : sonde par défaut = requête au proxy configuré dans le spec, et seulement en option la sonde NIM directe.
 
 ## Le périmètre d'écriture impute à l'exécutant les écritures d'autres processus [2026-10-17]
 
-Campagne after-you, `isolate: false`, `writePaths: ["theorie/THEORIE.md"]` : arrêt code 8 au tour 1 pour
-`.beads/embeddeddolt/.../journal.idx` (base Dolt de beads, mise à jour par ses hooks git) et `notes/drive/.after-you.new`
+campagne réelle, `isolate: false`, `writePaths: ["docs/DOC.md"]` : arrêt code 8 au tour 1 pour
+`.beads/embeddeddolt/.../journal.idx` (base Dolt de beads, mise à jour par ses hooks git) et `notes/.notes.new`
 (fichier temporaire d'un script de veille qui tourne en parallèle). Aucune de ces écritures n'est de l'exécutant. Le
 contrôle compare l'arborescence avant/après le tour sans distinguer l'auteur, donc tout dépôt vivant (hooks, watchers,
 bases embarquées) déclenche un faux positif. Contournement : `isolate: true` (le worktree n'a ni la base ni le watcher).
@@ -319,7 +319,7 @@ bases embarquées) déclenche un faux positif. Contournement : `isolate: true` (
 
 ## Un 529 « Overloaded » du proxy n'est pas lu comme un quota : pas de descente d'échelle [2026-10-17]
 
-Campagne after-you, barreau `opus` câblé sur `nemotron-3-ultra-550b:free` (OpenRouter) : trois tours d'affilée avec
+campagne réelle, barreau `opus` câblé sur `nemotron-3-ultra-550b:free` (OpenRouter) : trois tours d'affilée avec
 `workerDit: "API Error: Repeated 529 Overloaded errors"`, `rateLimited: false`, `aBouge: false`, 3 s chacun — la boucle
 reste sur le même barreau au lieu de descendre vers `sonnet`/`haiku`. Le détecteur de quota ne reconnaît que le 429 ;
 le 529 (surcharge côté fournisseur, très fréquent sur les modèles gratuits populaires) passe pour un échec de
@@ -331,20 +331,20 @@ Même campagne, `isolate: true` : arrêt code 5 au tour 4 pour `M PLAN.md` dans 
 faite par Claude (l'orchestrateur), pas par l'exécutant. Sur un dépôt où l'orchestrateur, une tâche planifiée
 (`CassetteDaily` qui commit des journaux) ou un hook écrivent pendant la campagne, le worktree ne protège de rien :
 toute écriture d'autrui est imputée à l'exécutant. Contournement : lancer la campagne depuis un **clone séparé** du
-dépôt (`_fw-after-you`), que personne d'autre ne touche, et rapatrier les commits à la main. À documenter dans le
+dépôt (clone dédié), que personne d'autre ne touche, et rapatrier les commits à la main. À documenter dans le
 README (§isolation) : « le dépôt d'origine doit être figé pendant la campagne, ou utiliser un clone dédié ».
 
 ## `writePaths` refuse le fichier temporaire que l'outil Write de l'exécutant crée à côté de la cible [2026-10-17]
 
-Campagne after-you (clone dédié, `writePaths: ["theorie/THEORIE.md"]`) : arrêt code 8 au tour 1 pour
-`theorie/THEORIE.md.new` — le fichier temporaire d'écriture atomique de l'exécutant, pas une fuite. Le tour avait
-pourtant produit 14,6 Ko de `THEORIE.md` conforme au périmètre. Contournement : déclarer le dossier (`"theorie/"`).
+campagne réelle (clone dédié, `writePaths: ["docs/DOC.md"]`) : arrêt code 8 au tour 1 pour
+`docs/DOC.md.new` — le fichier temporaire d'écriture atomique de l'exécutant, pas une fuite. Le tour avait
+pourtant produit 14,6 Ko de `DOC.md` conforme au périmètre. Contournement : déclarer le dossier (`"docs/"`).
 À faire : tolérer `<cible>.new` / `<cible>.tmp` / `<cible>~` pour toute cible déclarée, ou documenter que `writePaths`
 se déclare par dossier.
 
 ## Chaque relance repart d'un worktree neuf : le travail des tours précédents est perdu si l'orchestrateur ne le rapatrie pas à la main [2026-10-17]
 
-Campagne after-you par sections : trois relances (codes 8, 5, 8 — tous des faux positifs du périmètre), trois worktrees
+campagne réelle par sections : trois relances (codes 8, 5, 8 — tous des faux positifs du périmètre), trois worktrees
 `free-workers-<mots>` différents, et à chaque fois les fichiers produits (6 à 7 Ko par section) restaient dans l'ancien
 worktree non commité. Rapatriement manuel à chaque fois (`cp` vers la branche principale du clone + commit) avant de
 relancer. À faire : à l'arrêt (quel que soit le code), commiter l'état du worktree sur sa branche `free-workers/<nom>`
@@ -353,13 +353,13 @@ et l'indiquer dans le journal ; au démarrage, proposer de repartir du dernier w
 ## TRAITÉ (2026-10-18, partiel) — Un exécutant qui écrit avec un chemin absolu Windows produit un nom de fichier aplati, hors périmètre [2026-10-17]
 
 Garantie obtenue : avant le contrôle de périmètre, `run.mjs` repère à la racine du worktree un fichier dont le nom aplati
-(`C:devclaude…theoriev204-droit.md`) contient un dossier déclaré dans `writePaths`, le déplace à l'emplacement visé
-(`theorie/v2/04-droit.md`) et journalise `info: 'chemin absolu aplati relocalisé'`. Non couvert : pas encore de test
+(`C:devclaude…docsv204-section.md`) contient un dossier déclaré dans `writePaths`, le déplace à l'emplacement visé
+(`docs/v2/04-section.md`) et journalise `info: 'chemin absolu aplati relocalisé'`. Non couvert : pas encore de test
 dédié (à écrire : `test/flattened-path.test.mjs`) ; le cas où le nom aplati ne contient aucun dossier déclaré reste
 un arrêt code 8. Reproduit 3 fois le 2026-10-17 avant correction.
 
-Tour 3 : le modèle a passé `C:\dev\…\theorie\sections\05-pouvoir.md` à l'outil Write ; le fichier est arrivé à la racine
-du worktree sous un nom où les antislashs ont disparu (`Cdevclaude…05-pouvoir.md`), donc hors `writePaths` → code 8,
+Tour 3 : le modèle a passé `<projet>\docs\sections\05-section.md` à l'outil Write ; le fichier est arrivé à la racine
+du worktree sous un nom où les antislashs ont disparu (`Cdevclaude…05-section.md`), donc hors `writePaths` → code 8,
 alors que le contenu était bon. Contournement : la consigne exige un chemin relatif. À faire : normaliser le chemin
 détecté avant de juger le périmètre, ou signaler « chemin absolu aplati » plutôt que « fuite ».
 
@@ -373,12 +373,12 @@ défaut. À faire : la sonde par défaut de `run.mjs` elle-même en Node sans d�
 
 ## Améliorations captées en usage (drain manuel 2026-10-27)
 
-- [ ] [free-workers] normaliser Unicode dans juges de comparaison, valider chemins relatifs au démarrage (capté 2026-10-18 ×6, projet _fw-after-you, free-workers, free-workers-orchestrate)
-- [ ] [free-workers] documenter l'anti-pattern « appeler depuis CLAUDE.md local » (cache explosif) (capté 2026-10-18 ×4, projet _fw-after-you, free-workers, free-workers-orchestrate)
+- [ ] [free-workers] normaliser Unicode dans juges de comparaison, valider chemins relatifs au démarrage (capté 2026-10-18 ×6, projet réel, free-workers, free-workers-orchestrate)
+- [ ] [free-workers] documenter l'anti-pattern « appeler depuis CLAUDE.md local » (cache explosif) (capté 2026-10-18 ×4, projet réel, free-workers, free-workers-orchestrate)
 - [ ] [free-workers] ajouter support MCP (backlog, critique pour intégration Unreal) (capté 2026-10-09 ×2, projet paranoiac, philo-runner)
-- [ ] [free-workers] juge versionné par défaut (pas script manuel) (capté 2026-10-18 ×2, projet _fw-after-you)
-- [ ] [free-workers] sonde Node marche sous tâche Windows schedulée (capté 2026-10-18 ×2, projet _fw-after-you)
-- [ ] [free-workers] `.orchestrateur/` auto-ignoré ou opacity clarifiée (capté 2026-10-18 ×2, projet _fw-after-you)
-- [ ] [free-workers] une section = fichier neuf (pas édition), 30 min/tour, lectures ciblées (capté 2026-10-17, projet _fw-after-you)
-- [ ] [free-workers] clarifier périmètre du worker gratuit = écriture fichier neuf, jamais édition partagée (capté 2026-10-17, projet _fw-after-you)
-- [ ] [free-workers] juge versionné par défaut (pas manuel) + sonde Windows-compatible + `.orchestrateur/` auto-ignoré (capté 2026-10-18, projet _fw-after-you)
+- [ ] [free-workers] juge versionné par défaut (pas script manuel) (capté 2026-10-18 ×2, projet réel)
+- [ ] [free-workers] sonde Node marche sous tâche Windows schedulée (capté 2026-10-18 ×2, projet réel)
+- [ ] [free-workers] `.orchestrateur/` auto-ignoré ou opacity clarifiée (capté 2026-10-18 ×2, projet réel)
+- [ ] [free-workers] une section = fichier neuf (pas édition), 30 min/tour, lectures ciblées (capté 2026-10-17, projet réel)
+- [ ] [free-workers] clarifier périmètre du worker gratuit = écriture fichier neuf, jamais édition partagée (capté 2026-10-17, projet réel)
+- [ ] [free-workers] juge versionné par défaut (pas manuel) + sonde Windows-compatible + `.orchestrateur/` auto-ignoré (capté 2026-10-18, projet réel)

@@ -2,7 +2,7 @@
 // Vérifie la détection de fuite de périmètre en isolation.
 //
 // `isolate: true` fixe le répertoire de travail, il ne confine pas les
-// écritures — un chemin absolu en sort (mesuré, campagne Mecene 2026-08-13).
+// écritures — un chemin absolu en sort (mesuré, campagne réelle 2026-08-13).
 // Aucun vrai bac à sable n'est atteignable ici (l'exécutant tourne avec
 // `--dangerously-skip-permissions`), donc la boucle DÉTECTE plutôt que de
 // feindre un confinement qu'elle ne tient pas : elle compare l'état du dépôt

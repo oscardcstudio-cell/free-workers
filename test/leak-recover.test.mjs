@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Vérifie la récupération d'une fuite dans le périmètre déclaré.
 //
-// Cas dominant mesuré le 2026-10-29/30 (orchestrateur, dépôts P1, P4, after-you) : le petit modèle
+// Cas dominant mesuré le 2026-10-29/30 (orchestrateur, dépôts réels) : le petit modèle
 // écrit le bon fichier, mais à la racine du dépôt au lieu du worktree. Quand ce fichier est neuf et
 // dans writePaths, la boucle le déplace dans le worktree et laisse le juge trancher, au lieu de
 // s'arrêter en code 5. Le juge simule l'exécutant comme dans isolate-leak.test.mjs.
