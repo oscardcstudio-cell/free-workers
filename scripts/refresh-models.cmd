@@ -8,7 +8,7 @@ REM qu'une campagne tourne à vide.
 REM
 REM Enregistrement de la tâche (une fois) :
 REM   schtasks /Create /TN ClaudeFreeWorkersModels /SC MONTHLY /D 1 /ST 09:00 ^
-REM     /TR "C:\dev\claude\oscardcstudio\free-workers\scripts\refresh-models.cmd"
+REM     /TR "%USERPROFILE%\free-workers\scripts\refresh-models.cmd"
 
 set LOG=%~dp0..\.free-workers-refresh.log
 echo. >> "%LOG%"

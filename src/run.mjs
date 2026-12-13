@@ -12,7 +12,7 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { readFileSync, appendFileSync, mkdirSync, existsSync, statSync, readdirSync, renameSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { dirname, resolve, join, relative } from 'node:path'
+import { dirname, resolve, join, relative, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 // Dossier de ce fichier (pas le cwd, ni le dossier du spec) — sert à retrouver
@@ -27,6 +27,11 @@ const SPEC_PATH = resolve(process.argv[2] ?? '.free-workers.json')
 let spec
 try {
   spec = JSON.parse(readFileSync(SPEC_PATH, 'utf8'))
+  // L'Atelier épingle chaque campagne lancée en parallèle sur un fournisseur différent, sans
+  // réécrire le .free-workers.json du projet : il passe l'échelle de modèles par l'environnement.
+  if (process.env.FREE_WORKERS_MODELS) {
+    try { const m = JSON.parse(process.env.FREE_WORKERS_MODELS); if (Array.isArray(m) && m.length) spec.models = m } catch {}
+  }
 } catch (e) {
   const cause = e.code === 'ENOENT' ? 'introuvable' : `illisible (${e.message})`
   console.error(`free-workers : ${SPEC_PATH} ${cause}.\n`)
@@ -91,6 +96,30 @@ const {
   // Par défaut, la sonde existante (src/probe.mjs) — `false` la désactive.
   probe = `node ${JSON.stringify(join(RUN_DIR, 'probe.mjs'))} 1`,
 } = spec
+
+// Économie de tokens (par défaut ; `"econome": false` dans le spec pour s'en passer).
+const econome = spec.econome !== false
+const CONSIGNE_ECONOME = [
+  'Économise le contexte : chaque requête renvoie tout l\'historique, sur des quotas gratuits.',
+  '- Filtre les longues sorties de commandes : compilation, tests, logs → garde les erreurs et la fin',
+  '  (ex. `cmake --build build 2>&1 | grep -E "error|warning: unused" | head -40` ou `… 2>&1 | tail -40`).',
+  '- Lis les gros fichiers par morceaux ciblés (offset/limit, grep) plutôt qu\'en entier.',
+  '- Ne relis pas un fichier que tu viens d\'écrire ou de lire.',
+].join('\n')
+
+// Atelier FreeWorker ouvert sur ce Mac ? On passe alors par son compteur : chaque tour est
+// compté par modèle dans le bilan de cette campagne (nommée d'après son dossier), et le
+// trafic est transmis tel quel à fcc. Seulement si le spec n'impose pas son propre proxy ;
+// Atelier fermé → fcc en direct, comme avant.
+let proxyEffectif = proxy
+// Un spec qui vise l'Atelier sans nom de campagne (« http://127.0.0.1:8090 ») est compté aussi.
+const visePlatAtelier = /^http:\/\/(127\.0\.0\.1|localhost):8090\/?$/.test(String(spec.proxy ?? ''))
+if (spec.proxy === undefined || visePlatAtelier) {
+  try {
+    const r = await fetch('http://127.0.0.1:8090/sante', { signal: AbortSignal.timeout(800) })
+    if (r.ok && (await r.json()).atelier) proxyEffectif = `http://127.0.0.1:8090/c/${encodeURIComponent(basename(dirname(SPEC_PATH)))}`
+  } catch {}
+}
 
 if (!prompt || !judge) throw new Error(`${SPEC_PATH}: "prompt" et "judge" sont requis`)
 
@@ -390,7 +419,7 @@ function runWorker(model, consigne) {
       // (« the user just gave the environment and CLAUDE.md files, they haven't
       // asked me to do a task yet ») — trois tours stériles, zéro fichier écrit.
       // La consigne d'une campagne est le prompt du spec, rien d'autre.
-      ['-p', consigne, '--dangerously-skip-permissions', '--bare'],
+      ['-p', consigne, '--dangerously-skip-permissions', '--bare', ...(econome ? ['--append-system-prompt', CONSIGNE_ECONOME] : [])],
       {
         // PAS de shell. Avec `shell: true`, Node concatène les arguments sans les
         // protéger : la consigne se fait découper aux espaces par cmd.exe et
@@ -407,7 +436,14 @@ function runWorker(model, consigne) {
         stdio: ['ignore', 'pipe', 'pipe'],
         env: {
           ...process.env,
-          ANTHROPIC_BASE_URL: proxy,
+          ANTHROPIC_BASE_URL: proxyEffectif,
+          // Mode économe : le contexte est résumé vers 60 k tokens au lieu de grossir jusqu'à
+          // 130 k+ (mesuré le 2026-12-12 sur une campagne JUCE : 59 k tokens en moyenne par
+          // requête, 100 fois plus d'entrée que de sortie). Une variable déjà posée par Oscar gagne.
+          ...(econome ? {
+            CLAUDE_CODE_AUTO_COMPACT_WINDOW: process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW ?? '100k',
+            CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: process.env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE ?? '60',
+          } : {}),
           ANTHROPIC_API_KEY: proxyKey,
           ANTHROPIC_AUTH_TOKEN: proxyKey,
           // Le point dur : connecté à l'abonnement, Claude Code envoie SON jeton OAuth

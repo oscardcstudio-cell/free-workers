@@ -19,12 +19,13 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { lireValeurEnv } from './env.mjs'
 
 const ECRIRE = process.argv.includes('--ecrire')
 const UA = 'free-workers (+https://github.com/oscardcstudio-cell/free-workers)'
 const ENV_PATH = join(homedir(), '.fcc', '.env')
 const env = readFileSync(ENV_PATH, 'utf8')
-const cle = (nom) => env.match(new RegExp(`^${nom}="?([^"\\n]+)"?`, 'm'))?.[1] ?? ''
+const cle = (nom) => lireValeurEnv(env, nom)
 
 // Chaque fournisseur : comment l'atteindre, et comment lister ses modèles gratuits.
 // Tous parlent le dialecte OpenAI, d'où le point d'entrée commun.

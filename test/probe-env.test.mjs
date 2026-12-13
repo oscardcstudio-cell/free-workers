@@ -17,5 +17,19 @@ for (const [nom, contenu] of Object.entries(cas)) {
   if (/SyntaxError/.test(r.stderr)) echecs.push(`${nom} : la sonde ne charge pas (SyntaxError)`)
   else if (/absent de/.test(r.stderr)) echecs.push(`${nom} : clé lue comme absente`)
 }
+// Valeur exacte, pas seulement « présente » : l'ancien motif lisait `[\` sur le format
+// liste de fcc v6.19 (schéma 2) — non vide, donc jamais « absent », mais faux.
+const { lireValeurEnv } = await import(resolve(import.meta.dirname, '..', 'src', 'env.mjs'))
+const valeurs = {
+  'sans guillemets': ['NVIDIA_NIM_API_KEY=nvapi-test', 'nvapi-test'],
+  'avec guillemets': ['NVIDIA_NIM_API_KEY="nvapi-test"', 'nvapi-test'],
+  'liste JSON (fcc v6.19)': ['NVIDIA_NIM_API_KEY="[\\"nvapi-test\\"]"', 'nvapi-test'],
+  'liste JSON à deux clés': ['NVIDIA_NIM_API_KEY="[\\"nvapi-a\\", \\"nvapi-b\\"]"', 'nvapi-a'],
+  'absente': ['AUTRE=1', ''],
+}
+for (const [nom, [ligne, attendu]] of Object.entries(valeurs)) {
+  const lu = lireValeurEnv(`AUTRE=1\n${ligne}\n`, 'NVIDIA_NIM_API_KEY')
+  if (lu !== attendu) echecs.push(`${nom} : lu ${JSON.stringify(lu)}, attendu ${JSON.stringify(attendu)}`)
+}
 if (echecs.length) { console.error('ÉCHEC\n - ' + echecs.join('\n - ')); process.exit(1) }
-console.log('OK — clé NIM lue avec et sans guillemets')
+console.log('OK — clé NIM lue sans guillemets, avec guillemets et au format liste JSON')

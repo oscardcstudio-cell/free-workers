@@ -1,0 +1,1100 @@
+{
+  "date": "2026-12-12T17:04:46.021Z",
+  "resultats": [
+    {
+      "modele": "cohere/command-a-plus-05-2026",
+      "fournisseur": "cohere",
+      "epreuves": {
+        "outil": {
+          "score": 1,
+          "secondes": 1.4
+        },
+        "code": {
+          "score": 2,
+          "detail": "5/5",
+          "secondes": 3.8
+        },
+        "code+": {
+          "score": 2,
+          "detail": "7/7",
+          "secondes": 18.5
+        },
+        "logique": {
+          "score": 1,
+          "detail": "208",
+          "secondes": 3
+        },
+        "gros": {
+          "score": 0,
+          "detail": "31 k lus",
+          "secondes": 11.8
+        }
+      },
+      "score": 6,
+      "max": 7,
+      "quand": 1797091949866,
+      "latence": 3.8,
+      "debit": 169
+    },
+    {
+      "modele": "kilo/nvidia/nemotron-3.5-lightning:free",
+      "fournisseur": "kilo",
+      "epreuves": {
+        "outil": {
+          "score": 1,
+          "secondes": 6.6
+        },
+        "code": {
+          "score": 2,
+          "detail": "5/5",
+          "secondes": 12
+        },
+        "code+": {
+          "score": 2,
+          "detail": "7/7",
+          "secondes": 34.2
+        },
+        "logique": {
+          "score": 1,
+          "detail": "208",
+          "secondes": 6.3
+        },
+        "gros": {
+          "score": 1,
+          "detail": "39 k lus",
+          "secondes": 3
+        }
+      },
+      "score": 7,
+      "max": 7,
+      "quand": 1797091949864,
+      "latence": 12,
+      "debit": 80
+    },
+    {
+      "modele": "groq/openai/gpt-oss-120b",
+      "fournisseur": "groq",
+      "epreuves": {
+        "outil": {
+          "score": 1,
+          "secondes": 0.4
+        },
+        "code": {
+          "score": 2,
+          "detail": "5/5",
+          "secondes": 2
+        },
+        "code+": {
+          "score": 2,
+          "detail": "7/7",
+          "secondes": 3.6
+        },
+        "logique": {
+          "score": 1,
+          "detail": "208",
+          "secondes": 1.5
+        },
+        "gros": {
+          "score": 0,
+          "detail": "39 k lus",
+          "secondes": 98.9,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        }
+      },
+      "score": 6,
+      "max": 7,
+      "quand": 1797091949866,
+      "remplace": 1,
+      "latence": 2,
+      "debit": 358
+    },
+    {
+      "modele": "cohere/command-a-reasoning-08-2025",
+      "fournisseur": "cohere",
+      "epreuves": {
+        "outil": {
+          "score": 1,
+          "secondes": 11.7
+        },
+        "code": {
+          "score": 2,
+          "detail": "5/5",
+          "secondes": 33.2
+        },
+        "code+": {
+          "score": 2,
+          "detail": "7/7",
+          "secondes": 36.4
+        },
+        "logique": {
+          "score": 1,
+          "detail": "208",
+          "secondes": 33.2
+        },
+        "gros": {
+          "score": 1,
+          "detail": "38 k lus",
+          "secondes": 5.9
+        }
+      },
+      "score": 7,
+      "max": 7,
+      "quand": 1797091990529,
+      "latence": 33.2,
+      "debit": 58
+    },
+    {
+      "modele": "cohere/north-mini-code-1.0",
+      "fournisseur": "cohere",
+      "epreuves": {
+        "outil": {
+          "score": 1,
+          "secondes": 0.6
+        },
+        "code": {
+          "score": 0,
+          "detail": "0/5",
+          "secondes": 2.5
+        },
+        "code+": {
+          "score": 2,
+          "detail": "7/7",
+          "secondes": 4.6
+        },
+        "logique": {
+          "score": 1,
+          "detail": "208",
+          "secondes": 1.3
+        },
+        "gros": {
+          "score": 1,
+          "detail": "31 k lus",
+          "secondes": 1.7
+        }
+      },
+      "score": 5,
+      "max": 7,
+      "quand": 1797092111893,
+      "latence": 2.5,
+      "debit": 263
+    },
+    {
+      "modele": "nvidia_nim/nvidia/nemotron-3.5-lightning-30b-a3b",
+      "fournisseur": "nvidia_nim",
+      "epreuves": {
+        "outil": {
+          "score": 0,
+          "secondes": 31,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "code": {
+          "score": 2,
+          "detail": "5/5",
+          "secondes": 47
+        },
+        "code+": {
+          "score": 0,
+          "detail": "0/7",
+          "secondes": 82.2
+        },
+        "logique": {
+          "score": 0,
+          "detail": "208",
+          "secondes": 16.3,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "gros": {
+          "score": 0,
+          "detail": "1 k lus",
+          "secondes": 36,
+          "remplacePar": "kilo/nvidia/nemotron-3.5-lightning:free"
+        }
+      },
+      "score": 2,
+      "max": 7,
+      "quand": 1797091949844,
+      "remplace": 3,
+      "latence": 82.2,
+      "debit": 49
+    },
+    {
+      "modele": "groq/qwen/qwen3.8-27b",
+      "fournisseur": "groq",
+      "epreuves": {
+        "outil": {
+          "score": 1,
+          "secondes": 0.7
+        },
+        "code": {
+          "score": 2,
+          "detail": "5/5",
+          "secondes": 1.6
+        },
+        "code+": {
+          "score": 1,
+          "detail": "5/7",
+          "secondes": 2.1
+        },
+        "logique": {
+          "score": 1,
+          "detail": "208",
+          "secondes": 5.1
+        },
+        "gros": {
+          "score": 0,
+          "detail": "1 k lus",
+          "secondes": 113.6,
+          "remplacePar": "kilo/nvidia/nemotron-3.5-lightning:free"
+        }
+      },
+      "score": 5,
+      "max": 7,
+      "quand": 1797092058362,
+      "remplace": 1,
+      "latence": 2.1,
+      "debit": 151
+    },
+    {
+      "modele": "kilo/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "fournisseur": "kilo",
+      "epreuves": {
+        "outil": {
+          "score": 1,
+          "secondes": 4.5
+        },
+        "code": {
+          "score": 2,
+          "detail": "5/5",
+          "secondes": 39.3
+        },
+        "code+": {
+          "score": 2,
+          "detail": "7/7",
+          "secondes": 66.3
+        },
+        "logique": {
+          "score": 1,
+          "detail": "208",
+          "secondes": 55.8
+        },
+        "gros": {
+          "score": 1,
+          "detail": "4 k lus",
+          "secondes": 82.3
+        }
+      },
+      "score": 7,
+      "max": 7,
+      "quand": 1797092014219,
+      "latence": 55.8,
+      "debit": 13
+    },
+    {
+      "modele": "vercel/zai/glm-5.3-flash",
+      "fournisseur": "vercel",
+      "epreuves": {
+        "outil": {
+          "score": 0,
+          "secondes": 111.6,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "code": {
+          "score": 0,
+          "detail": "5/5",
+          "secondes": 121,
+          "remplacePar": "kilo/nvidia/nemotron-3.5-lightning:free"
+        },
+        "code+": {
+          "score": 0,
+          "detail": "7/7",
+          "secondes": 66.8,
+          "remplacePar": "kilo/nvidia/nemotron-3.5-lightning:free"
+        },
+        "logique": {
+          "score": 0,
+          "detail": "208",
+          "secondes": 31.2,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "gros": {
+          "score": 0,
+          "detail": "4 k lus",
+          "secondes": 6.3,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        }
+      },
+      "score": 0,
+      "max": 7,
+      "quand": 1797091949866,
+      "remplace": 5,
+      "latence": null,
+      "debit": null
+    },
+    {
+      "modele": "zai_api/glm-4.7-flash",
+      "fournisseur": "zai_api",
+      "epreuves": {
+        "outil": {
+          "score": 0,
+          "secondes": 97.3,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "code": {
+          "score": 0,
+          "detail": "5/5",
+          "secondes": 75.2,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "code+": {
+          "score": 0,
+          "detail": "0/7",
+          "secondes": 108.3,
+          "remplacePar": "kilo/nvidia/nemotron-3.5-lightning:free"
+        },
+        "logique": {
+          "score": 0,
+          "detail": "208",
+          "secondes": 49,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "gros": {
+          "score": 0,
+          "detail": "4 k lus",
+          "secondes": 8.2,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        }
+      },
+      "score": 0,
+      "max": 7,
+      "quand": 1797091949865,
+      "remplace": 5,
+      "latence": null,
+      "debit": null
+    },
+    {
+      "modele": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+      "fournisseur": "nvidia_nim",
+      "epreuves": {
+        "outil": {
+          "score": 0,
+          "secondes": 44.2,
+          "remplacePar": "kilo/nvidia/nemotron-3.5-lightning:free"
+        },
+        "code": {
+          "score": 2,
+          "detail": "5/5",
+          "secondes": 10.8
+        },
+        "code+": {
+          "score": 2,
+          "detail": "7/7",
+          "secondes": 42.5
+        },
+        "logique": {
+          "score": 1,
+          "detail": "208",
+          "secondes": 34.5
+        },
+        "gros": {
+          "score": 1,
+          "detail": "4 k lus",
+          "secondes": 66.1
+        }
+      },
+      "score": 6,
+      "max": 7,
+      "quand": 1797092164323,
+      "remplace": 1,
+      "latence": 34.5,
+      "debit": 45
+    },
+    {
+      "modele": "kilo/kilo-auto/free",
+      "fournisseur": "kilo",
+      "epreuves": {
+        "outil": {
+          "score": 1,
+          "secondes": 39.3
+        },
+        "code": {
+          "score": 2,
+          "detail": "5/5",
+          "secondes": 50.3
+        },
+        "code+": {
+          "score": 0,
+          "detail": "0/7",
+          "secondes": 55.4
+        },
+        "logique": {
+          "score": 1,
+          "detail": "208",
+          "secondes": 32
+        },
+        "gros": {
+          "score": 1,
+          "detail": "0 k lus",
+          "secondes": 29.4
+        }
+      },
+      "score": 5,
+      "max": 7,
+      "quand": 1797092264640,
+      "latence": 50.3,
+      "debit": 22
+    },
+    {
+      "modele": "open_router/google/gemma-4-31b-it:free",
+      "fournisseur": "open_router",
+      "epreuves": {
+        "outil": {
+          "score": 0,
+          "erreur": "The operation was aborted due to timeout"
+        },
+        "code": {
+          "score": 0,
+          "detail": "5/5",
+          "secondes": 97.7,
+          "remplacePar": "kilo/nvidia/nemotron-3.5-lightning:free"
+        },
+        "code+": {
+          "score": 0,
+          "detail": "5/7",
+          "secondes": 68.6,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "logique": {
+          "score": 0,
+          "detail": "208",
+          "secondes": 110.2,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "gros": {
+          "score": 0,
+          "detail": "4 k lus",
+          "secondes": 109.8,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        }
+      },
+      "score": 0,
+      "max": 7,
+      "quand": 1797091949866,
+      "remplace": 4,
+      "latence": null,
+      "debit": null
+    },
+    {
+      "modele": "zai_api/glm-5.3-flash",
+      "fournisseur": "zai_api",
+      "epreuves": {
+        "outil": {
+          "score": 0,
+          "secondes": 39.5,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "code": {
+          "score": 0,
+          "detail": "5/5",
+          "secondes": 59.5,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "code+": {
+          "score": 0,
+          "detail": "7/7",
+          "secondes": 94.6,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "logique": {
+          "score": 0,
+          "detail": "208",
+          "secondes": 87.3,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "gros": {
+          "score": 0,
+          "detail": "4 k lus",
+          "secondes": 44.2,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        }
+      },
+      "score": 0,
+      "max": 7,
+      "quand": 1797092290028,
+      "remplace": 5,
+      "latence": null,
+      "debit": null
+    },
+    {
+      "modele": "vercel/deepseek/deepseek-v4.1-flash",
+      "fournisseur": "vercel",
+      "epreuves": {
+        "outil": {
+          "score": 0,
+          "secondes": 39.5,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "code": {
+          "score": 0,
+          "detail": "5/5",
+          "secondes": 57.7,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "code+": {
+          "score": 0,
+          "detail": "7/7",
+          "secondes": 47,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "logique": {
+          "score": 0,
+          "detail": "208",
+          "secondes": 73,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "gros": {
+          "score": 0,
+          "detail": "4 k lus",
+          "secondes": 110.4,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        }
+      },
+      "score": 0,
+      "max": 7,
+      "quand": 1797092287956,
+      "remplace": 5,
+      "latence": null,
+      "debit": null
+    },
+    {
+      "modele": "gemini/models/gemini-3.8-flash",
+      "fournisseur": "gemini",
+      "epreuves": {
+        "outil": {
+          "score": 0,
+          "erreur": "The operation was aborted due to timeout"
+        },
+        "code": {
+          "score": 0,
+          "erreur": "The operation was aborted due to timeout"
+        },
+        "code+": {
+          "score": 0,
+          "erreur": "The operation was aborted due to timeout"
+        },
+        "logique": {
+          "score": 1,
+          "detail": "208",
+          "secondes": 94.8
+        },
+        "gros": {
+          "score": 0,
+          "erreur": "The operation was aborted due to timeout"
+        }
+      },
+      "score": 1,
+      "max": 7,
+      "quand": 1797091949865,
+      "latence": 94.8,
+      "debit": 11
+    },
+    {
+      "modele": "vercel/alibaba/qwen3.8-flash",
+      "fournisseur": "vercel",
+      "epreuves": {
+        "outil": {
+          "score": 0,
+          "secondes": 12.1,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "code": {
+          "score": 0,
+          "detail": "5/5",
+          "secondes": 18.9,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "code+": {
+          "score": 0,
+          "detail": "7/7",
+          "secondes": 96.9,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "logique": {
+          "score": 0,
+          "detail": "208",
+          "secondes": 41.4,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "gros": {
+          "score": 0,
+          "detail": "4 k lus",
+          "secondes": 35.2,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        }
+      },
+      "score": 0,
+      "max": 7,
+      "quand": 1797092617688,
+      "remplace": 5,
+      "latence": null,
+      "debit": null
+    },
+    {
+      "modele": "open_router/recursive/flint-v1.1:free",
+      "fournisseur": "open_router",
+      "epreuves": {
+        "outil": {
+          "score": 1,
+          "secondes": 64.9
+        },
+        "code": {
+          "score": 2,
+          "detail": "5/5",
+          "secondes": 85
+        },
+        "code+": {
+          "score": 0,
+          "erreur": "The operation was aborted due to timeout"
+        },
+        "logique": {
+          "score": 1,
+          "detail": "208",
+          "secondes": 78.3
+        },
+        "gros": {
+          "score": 1,
+          "detail": "33 k lus",
+          "secondes": 3.8
+        }
+      },
+      "score": 5,
+      "max": 7,
+      "quand": 1797092487875,
+      "latence": 78.3,
+      "debit": 13
+    },
+    {
+      "modele": "kilo/recursive/flint-v1.1:free",
+      "fournisseur": "kilo",
+      "epreuves": {
+        "outil": {
+          "score": 1,
+          "secondes": 27
+        },
+        "code": {
+          "score": 2,
+          "detail": "5/5",
+          "secondes": 125.4
+        },
+        "code+": {
+          "score": 0,
+          "erreur": "The operation was aborted due to timeout"
+        },
+        "logique": {
+          "score": 1,
+          "detail": "208",
+          "secondes": 90.4
+        },
+        "gros": {
+          "score": 1,
+          "detail": "33 k lus",
+          "secondes": 49.8
+        }
+      },
+      "score": 5,
+      "max": 7,
+      "quand": 1797092472663,
+      "latence": 90.4,
+      "debit": 12
+    },
+    {
+      "modele": "zai_api/glm-4.5-flash",
+      "fournisseur": "zai_api",
+      "epreuves": {
+        "outil": {
+          "score": 0,
+          "secondes": 10,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "code": {
+          "score": 0,
+          "detail": "5/5",
+          "secondes": 17.9,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "code+": {
+          "score": 0,
+          "detail": "0/7",
+          "secondes": 111,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "logique": {
+          "score": 0,
+          "detail": "208",
+          "secondes": 54.9,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "gros": {
+          "score": 0,
+          "erreur": "The operation was aborted due to timeout"
+        }
+      },
+      "score": 0,
+      "max": 7,
+      "quand": 1797092617197,
+      "remplace": 4,
+      "latence": null,
+      "debit": null
+    },
+    {
+      "modele": "gemini/models/gemini-3.5-flash",
+      "fournisseur": "gemini",
+      "epreuves": {
+        "outil": {
+          "score": 1,
+          "secondes": 14.3
+        },
+        "code": {
+          "score": 0,
+          "detail": "5/5",
+          "secondes": 108.8,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "code+": {
+          "score": 0,
+          "erreur": "The operation was aborted due to timeout"
+        },
+        "logique": {
+          "score": 0,
+          "detail": "208",
+          "secondes": 121.6,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "gros": {
+          "score": 0,
+          "detail": "4 k lus",
+          "secondes": 59.7,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        }
+      },
+      "score": 1,
+      "max": 7,
+      "quand": 1797092645164,
+      "remplace": 3,
+      "latence": 14.3,
+      "debit": 15
+    },
+    {
+      "modele": "nvidia_nim/moonshotai/kimi-k3.1-pro",
+      "fournisseur": "nvidia_nim",
+      "epreuves": {
+        "outil": {
+          "score": 0,
+          "erreur": "The operation was aborted due to timeout"
+        },
+        "code": {
+          "score": 0,
+          "erreur": "The operation was aborted due to timeout"
+        },
+        "code+": {
+          "score": 0,
+          "erreur": "The operation was aborted due to timeout"
+        },
+        "logique": {
+          "score": 0,
+          "erreur": "The operation was aborted due to timeout"
+        },
+        "gros": {
+          "score": 0,
+          "erreur": "The operation was aborted due to timeout"
+        }
+      },
+      "score": 0,
+      "max": 7,
+      "quand": 1797092364546,
+      "latence": null,
+      "debit": null
+    },
+    {
+      "modele": "vercel/moonshotai/kimi-k3-fast",
+      "fournisseur": "vercel",
+      "epreuves": {
+        "outil": {
+          "score": 0,
+          "erreur": "The operation was aborted due to timeout"
+        },
+        "code": {
+          "score": 0,
+          "detail": "5/5",
+          "secondes": 69.9,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "code+": {
+          "score": 0,
+          "detail": "7/7",
+          "secondes": 35.4,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "logique": {
+          "score": 0,
+          "detail": "208",
+          "secondes": 27.7,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "gros": {
+          "score": 0,
+          "detail": "4 k lus",
+          "secondes": 13.2,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        }
+      },
+      "score": 0,
+      "max": 7,
+      "quand": 1797092824243,
+      "remplace": 4,
+      "latence": null,
+      "debit": null
+    },
+    {
+      "modele": "nvidia_nim/mistralai/mistral-large-4-1t-a52b",
+      "fournisseur": "nvidia_nim",
+      "epreuves": {
+        "outil": {
+          "score": 1,
+          "secondes": 121.9
+        },
+        "code": {
+          "score": 2,
+          "detail": "5/5",
+          "secondes": 115.7
+        },
+        "code+": {
+          "score": 0,
+          "erreur": "The operation was aborted due to timeout"
+        },
+        "logique": {
+          "score": 1,
+          "detail": "208",
+          "secondes": 65.5
+        },
+        "gros": {
+          "score": 0,
+          "erreur": "The operation was aborted due to timeout"
+        }
+      },
+      "score": 4,
+      "max": 7,
+      "quand": 1797093114636,
+      "latence": 115.7,
+      "debit": 8
+    },
+    {
+      "modele": "gemini/models/gemini-3.1-pro-preview",
+      "fournisseur": "gemini",
+      "epreuves": {
+        "outil": {
+          "score": 0,
+          "erreur": "The operation was aborted due to timeout"
+        },
+        "code": {
+          "score": 0,
+          "detail": "5/5",
+          "secondes": 91,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "code+": {
+          "score": 0,
+          "detail": "0/7",
+          "secondes": 131,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "logique": {
+          "score": 0,
+          "erreur": "The operation was aborted due to timeout"
+        },
+        "gros": {
+          "score": 0,
+          "erreur": "The operation was aborted due to timeout"
+        }
+      },
+      "score": 0,
+      "max": 7,
+      "quand": 1797093101227,
+      "remplace": 2,
+      "latence": null,
+      "debit": null
+    },
+    {
+      "modele": "nvidia_nim/minimaxai/minimax-m3.1-flash",
+      "fournisseur": "nvidia_nim",
+      "epreuves": {
+        "outil": {
+          "score": 1,
+          "secondes": 112.1
+        },
+        "code": {
+          "score": 2,
+          "detail": "5/5",
+          "secondes": 15.9
+        },
+        "code+": {
+          "score": 0,
+          "detail": "0/7",
+          "secondes": 107.2
+        },
+        "logique": {
+          "score": 1,
+          "detail": "208",
+          "secondes": 12.5
+        },
+        "gros": {
+          "score": 1,
+          "detail": "28 k lus",
+          "secondes": 26.8
+        }
+      },
+      "score": 5,
+      "max": 7,
+      "quand": 1797093719051,
+      "latence": 107.2,
+      "debit": 26
+    },
+    {
+      "modele": "gemini/models/gemma-4-31b-it",
+      "fournisseur": "gemini",
+      "epreuves": {
+        "outil": {
+          "score": 1,
+          "secondes": 34.6
+        },
+        "code": {
+          "score": 0,
+          "erreur": "The operation was aborted due to timeout"
+        },
+        "code+": {
+          "score": 0,
+          "detail": "7/7",
+          "secondes": 92.1,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        "logique": {
+          "score": 0,
+          "erreur": "The operation was aborted due to timeout"
+        },
+        "gros": {
+          "score": 0,
+          "detail": "4 k lus",
+          "secondes": 72.8,
+          "remplacePar": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b"
+        }
+      },
+      "score": 1,
+      "max": 7,
+      "quand": 1797093774141,
+      "remplace": 2,
+      "latence": 34.6,
+      "debit": 4
+    },
+    {
+      "modele": "nvidia_nim/z-ai/glm-5.3-flash",
+      "fournisseur": "nvidia_nim",
+      "epreuves": {
+        "outil": {
+          "score": 1,
+          "secondes": 116.7
+        },
+        "code": {
+          "score": 2,
+          "detail": "5/5",
+          "secondes": 84.1
+        },
+        "code+": {
+          "score": 2,
+          "detail": "7/7",
+          "secondes": 71.8
+        },
+        "logique": {
+          "score": 1,
+          "detail": "208",
+          "secondes": 52
+        },
+        "gros": {
+          "score": 1,
+          "detail": "37 k lus",
+          "secondes": 52.1
+        }
+      },
+      "score": 7,
+      "max": 7,
+      "quand": 1797093995734,
+      "latence": 84.1,
+      "debit": 6
+    },
+    {
+      "modele": "nvidia_nim/stepfun-ai/step-5-preview",
+      "fournisseur": "nvidia_nim",
+      "epreuves": {
+        "outil": {
+          "score": 1,
+          "secondes": 4.1
+        },
+        "code": {
+          "score": 2,
+          "detail": "5/5",
+          "secondes": 16.4
+        },
+        "code+": {
+          "score": 2,
+          "detail": "7/7",
+          "secondes": 86
+        },
+        "logique": {
+          "score": 1,
+          "detail": "208",
+          "secondes": 16
+        },
+        "gros": {
+          "score": 1,
+          "detail": "35 k lus",
+          "secondes": 5.3
+        }
+      },
+      "score": 7,
+      "max": 7,
+      "quand": 1797094374522,
+      "latence": 16.4,
+      "debit": 24
+    },
+    {
+      "modele": "nvidia_nim/thinkingmachines/inkling-2-small",
+      "fournisseur": "nvidia_nim",
+      "epreuves": {
+        "outil": {
+          "score": 1,
+          "secondes": 13.2
+        },
+        "code": {
+          "score": 2,
+          "detail": "5/5",
+          "secondes": 117.4
+        },
+        "code+": {
+          "score": 0,
+          "erreur": "The operation was aborted due to timeout"
+        },
+        "logique": {
+          "score": 0,
+          "erreur": "The operation was aborted due to timeout"
+        },
+        "gros": {
+          "score": 0,
+          "erreur": "The operation was aborted due to timeout"
+        }
+      },
+      "score": 3,
+      "max": 7,
+      "quand": 1797094504504,
+      "latence": 117.4,
+      "debit": 7
+    }
+  ]
+}

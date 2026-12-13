@@ -6,6 +6,48 @@ La règle qui commande tout : **le CLI Claude est chef d'orchestre, il n'exécut
 Il écrit le spec avant, il lit le journal après. Entre les deux, la boucle tourne dans un
 process séparé branché sur un proxy local qui route vers des fournisseurs gratuits.
 
+## Installation rapide (avec l'Atelier)
+
+L'**Atelier FreeWorker** (dossier [`atelier/`](atelier/)) est une petite app de chat locale par-dessus
+free-workers : on y branche ses comptes gratuits, on voit ce qu'il reste en tokens sur chaque
+fournisseur, on lance des campagnes, on les fragmente en parallèle et on les met en file de nuit.
+
+| Système | Installation |
+|---|---|
+| macOS | `./installer-mac.sh` → l'app « Atelier FreeWorker » apparaît dans `~/Applications` |
+| Windows | `powershell -ExecutionPolicy Bypass -File installer-windows.ps1` → raccourci sur le Bureau |
+| Linux | `npm install -g .` puis `atelier/lancer-atelier.sh` |
+
+Il faut d'abord : **Node.js 20+**, **Claude Code** (le CLI), et le proxy **free-claude-code**
+(`uv tool install free-claude-code`, licence AGPL, projet séparé). **Ollama** est facultatif (modèle
+local de secours). Les installeurs vérifient tout ça et disent quoi installer ; ils ne téléchargent
+rien eux-mêmes.
+
+Ce que l'Atelier ajoute :
+- **Comptes & jauges** : clés gratuites (NVIDIA, Gemini, Kilo, OpenRouter, Groq…), testées à l'ajout,
+  consommation par modèle, **plafonds détectés automatiquement** quand un fournisseur sature.
+- **Chantier fragmenté** : une tâche découpée en morceaux indépendants, lancés **en même temps sur
+  des fournisseurs différents** (jamais deux sur la même clé tant qu'un autre est libre ; ceux qui
+  saturent à l'instant passent en dernier).
+- **Estimation de durée** d'après l'historique des campagnes de la machine (tours pour réussir,
+  durée d'un tour, campagnes légères / qui compilent).
+- **File d'attente de nuit** : les gros chantiers partent entre 23 h et 8 h, quotas neufs, Mac/PC
+  maintenu éveillé, relance automatique quand les quotas sont épuisés.
+- **Mode économe** : contexte du travailleur résumé vers 60 k tokens, sorties de compilation filtrées.
+- **Classement préconfiguré** : un mini-benchmark (5 épreuves vérifiées par du code : outil, deux
+  exercices de code exécutés, logique, 30 k tokens de contexte) classe les modèles gratuits par
+  puissance, réserve gratuite et vitesse. Les mesures de l'auteur sont livrées
+  (`atelier/benchmark-reference.json`) : dès qu'on colle ses clés, l'ordre de passage conseillé est
+  appliqué parmi SES comptes. « Refaire le benchmark sur ce Mac » le remesure chez soi (jamais sur
+  un modèle local : trop lourd pour le GPU d'un portable).
+
+Le dossier de données est `~/.atelier-freeworker` (jamais dans le dépôt). Les clés restent dans
+`~/.fcc/.env`, gérées par le proxy.
+
+**Un seul compte par fournisseur.** Le parallèle accélère en répartissant le travail entre
+fournisseurs *différents* ; ouvrir plusieurs comptes chez le même pour contourner ses limites est
+interdit par la plupart des conditions d'utilisation.
+
 ## Ce que ça fait
 
 ```

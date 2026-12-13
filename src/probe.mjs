@@ -15,6 +15,7 @@
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { lireValeurEnv } from './env.mjs'
 
 const ESSAIS = Number(process.argv[2] ?? 3)
 const ENDPOINT = 'https://integrate.api.nvidia.com/v1/chat/completions'
@@ -23,7 +24,7 @@ const env = readFileSync(join(homedir(), '.fcc', '.env'), 'utf8')
 // Guillemets optionnels : fcc v6.2 réécrit ~/.fcc/.env sans guillemets (constaté le
 // 2026-09-13, sonde en échec « clé absente » sur une clé bien présente). Même règle
 // que `cle()` dans models.mjs.
-const key = env.match(/^NVIDIA_NIM_API_KEY="?([^"\n]+)"?/m)?.[1]
+const key = lireValeurEnv(env, 'NVIDIA_NIM_API_KEY')
 if (!key) throw new Error('NVIDIA_NIM_API_KEY absent de ~/.fcc/.env')
 
 // Candidats plausibles pour du travail d'agent : assez gros, et connus pour
@@ -100,6 +101,37 @@ for (const model of CANDIDATS) {
 const retenus = bilan.filter((b) => b.outil === b.sur).sort((a, b) => a.msMoyen - b.msMoyen)
 console.log('')
 if (!retenus.length) {
+  // Dernier recours : un modèle local Ollama câblé dans l'échelle (MODEL_*=ollama/…).
+  // Il n'a ni quota ni panne de fournisseur ; s'il émet un vrai appel d'outil, la
+  // campagne peut partir — la boucle descendra l'échelle jusqu'à lui.
+  const locaux = [...new Set([...env.matchAll(/^MODEL_[A-Z]+=ollama\/(\S+)/gm)].map((m) => m[1]))]
+  const base = lireValeurEnv(env, 'OLLAMA_BASE_URL') || 'http://localhost:11434'
+  for (const model of locaux) {
+    const t0 = Date.now()
+    try {
+      const res = await fetch(`${base.replace(/\/$/, '')}/v1/chat/completions`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: 'user', content: "Write 'x' to a.txt with the tool." }],
+          tools: OUTIL,
+          tool_choice: 'auto',
+          temperature: 0,
+        }),
+        signal: AbortSignal.timeout(180_000), // inclut le chargement du modèle en mémoire
+      })
+      const json = res.ok ? await res.json() : null
+      const appel = json?.choices?.[0]?.message?.tool_calls?.length > 0
+      console.log(`local ${appel ? 'outil' : 'sans-outil'}  ${((Date.now() - t0) / 1000).toFixed(1)}s  ollama/${model}`)
+      if (appel) {
+        console.log('Aucun modèle distant fiable, mais le modèle local répond : campagne autorisée.')
+        process.exit(0)
+      }
+    } catch (e) {
+      console.log(`local ${e.name}  ollama/${model}`)
+    }
+  }
   console.log('Aucun modèle fiable en ce moment — ne pas lancer de campagne longue.')
   process.exit(1)
 }

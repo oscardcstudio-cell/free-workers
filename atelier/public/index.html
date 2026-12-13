@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Atelier FreeWorker</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <aside id="barre">
+    <div class="marque">Atelier <b>FreeWorker</b></div>
+    <button id="nouvelle" class="bouton plein">+ Nouvelle discussion</button>
+    <nav id="discussions"></nav>
+    <button id="vers-file" class="lien-nav">File d'attente <span id="compte-file"></span></button>
+    <button id="vers-comptes" class="lien-nav">Comptes &amp; jauges</button>
+    <div id="mini-jauges"></div>
+    <div id="pied-etat"></div>
+  </aside>
+
+  <main id="vue-chat" class="vue">
+    <header class="haut">
+      <label class="choix-modele">Cerveau
+        <select id="modele"></select>
+      </label>
+      <span id="alerte-haut"></span>
+    </header>
+    <section id="fil"></section>
+    <form id="saisie">
+      <textarea id="message" rows="1" placeholder="Écris ici… (Entrée pour envoyer, Maj+Entrée pour aller à la ligne)"></textarea>
+      <button id="envoyer" class="bouton plein" type="submit">Envoyer</button>
+    </form>
+  </main>
+
+  <main id="vue-comptes" class="vue cache">
+    <header class="haut"><h1>Comptes &amp; jauges</h1><button id="retour-chat" class="bouton">← Retour au chat</button></header>
+    <div class="defile">
+      <p class="intro">Chaque compte gratuit ajoute des tokens à ta réserve. Quand un fournisseur sature, le proxy passe automatiquement au suivant dans l'<a href="#chaine">ordre de passage</a>. La plupart des fournisseurs ne disent pas combien il te reste : l'Atelier compte ce que tu consommes, et tu peux fixer une limite par jour pour voir la jauge se vider.</p>
+      <h2>Ton Mac</h2>
+      <div id="carte-locale" class="grille"></div>
+      <h2>Comptes gratuits</h2>
+      <div id="cartes" class="grille"></div>
+      <h2>Qui a consommé combien</h2>
+      <p class="intro">Tokens envoyés et reçus, modèle par modèle : par le chat, par les campagnes lancées ici, et par celles que Claude lance pour toi en arrière-plan. <br>Le <b>plafond</b> se règle tout seul : quand un modèle sature, l'Atelier regarde si le fournisseur demande d'attendre quelques secondes (plafond à la minute) ou des heures (plafond par jour), additionne ce que ce modèle avait consommé, et fixe ce chiffre comme plafond. Recalculé toutes les 2 minutes ; une limite que tu fixes à la main sur une carte reste prioritaire.</p>
+      <div id="consommation"></div>
+      <h2>Campagnes récentes</h2>
+      <div id="bilans"></div>
+      <h2 id="titre-classement">Classement des modèles gratuits</h2>
+      <div id="classement"></div>
+      <h2 id="chaine">Ordre de passage</h2>
+      <div id="editeur-chaine"></div>
+    </div>
+  </main>
+
+  <main id="vue-file" class="vue cache">
+    <header class="haut"><h1>File d'attente</h1><button id="retour-chat-2" class="bouton">← Retour au chat</button></header>
+    <div class="defile">
+      <p class="intro">Dépose ici les gros chantiers : l'Atelier les lance <b>un par un</b>, de préférence <b>la nuit</b>, quand les quotas gratuits sont neufs. Si plus aucun modèle gratuit ne répond, la campagne est remise en file et retentée 30 minutes plus tard. Tant qu'il y a du travail en file, le Mac reste éveillé (l'écran peut s'éteindre) : laisse-le branché, capot ouvert.</p>
+      <div id="file-reglages"></div>
+      <h2>En file</h2>
+      <div id="file-liste"></div>
+      <h2>Ajouter un projet qui a déjà son .free-workers.json</h2>
+      <div id="file-ajout"></div>
+    </div>
+  </main>
+
+  <template id="modele-campagne">
+    <div class="campagne">
+      <div class="campagne-tete"><span class="pastille">FreeWorker</span> <b class="campagne-titre"></b></div>
+      <div class="campagne-dossier"></div>
+      <div class="campagne-consigne"></div>
+      <details class="campagne-juge"><summary>Voir le juge (script de vérification)</summary><pre></pre></details>
+      <div class="campagne-actions"></div>
+      <ol class="campagne-tours"></ol>
+      <div class="campagne-fin"></div>
+    </div>
+  </template>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
