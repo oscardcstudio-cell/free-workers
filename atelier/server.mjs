@@ -857,7 +857,7 @@ function consommation() {
 
 // Ce que veut dire l'erreur d'un fournisseur, et quoi faire (constaté le 2026-12-12).
 const CONSEILS = {
-  gemini: { 400: "Google dit que la clé n'est pas valide. Une vraie clé Gemini commence par « AIza » : crée-la sur aistudio.google.com/apikey (« Create API key »). Une clé qui commence par « AQ. » est un jeton temporaire qui expire.", 401: "Google refuse la clé : crée une clé « AIza… » sur aistudio.google.com/apikey." },
+  gemini: { 400: "Google dit que la clé n'est pas valide : recopie-la en entier, ou crée-en une nouvelle sur aistudio.google.com/apikey.", 401: "Google refuse la clé : crée-en une nouvelle sur aistudio.google.com/apikey." },
   vercel: { 401: "Vercel refuse la clé : il faut une clé « AI Gateway » (vercel.com → ton équipe → AI Gateway → API Keys → Create key), pas un jeton de compte Vercel.", 403: "Vercel refuse ce modèle : seuls les modèles « Free Tier » sont couverts par les 5 $ offerts." },
   zai_api: { 401: "Z.ai refuse la clé (« token expired or incorrect »). Crée une clé sur z.ai/manage-apikey/apikey-list (compte international Z.ai : une clé du site chinois bigmodel.cn ne marche pas ici) et colle-la seule." },
   mistral: { 402: "L'API de Mistral n'est plus gratuite : le compte gratuit ne couvre que leur outil Vibe. Il faut un forfait payant (Pro) ou le paiement à l'usage." },
@@ -881,7 +881,7 @@ function conseil(id, ev) {
 
 // Le début d'une clé dit de quel fournisseur elle vient : on refuse une clé collée dans la mauvaise case.
 const PREFIXES = {
-  gemini: ['AIza'], nvidia_nim: ['nvapi-'], groq: ['gsk_'], open_router: ['sk-or-'], cerebras: ['csk-'], huggingface: ['hf_'], opencode_zen: ['oc_', 'sk-'] }
+  gemini: ['AIza', 'AQ.'], nvidia_nim: ['nvapi-'], groq: ['gsk_'], open_router: ['sk-or-'], cerebras: ['csk-'], huggingface: ['hf_'], opencode_zen: ['oc_', 'sk-'] }
 
 function francais(m) {
   m = String(m)
