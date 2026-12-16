@@ -32,10 +32,12 @@ const CAMPAGNES_DIR = join(homedir(), 'Documents', 'FreeWorker')
 const FCC_LOG = join(homedir(), '.fcc', 'logs', 'server.log')
 const FCC_ENV = join(homedir(), '.fcc', '.env')
 const FCC_STATIC = (() => {
+  const fin = ['site-packages', 'free_claude_code', 'api', 'admin_static', 'providers']
+  // Windows : uv range ses outils sous %APPDATA%, avec Lib\ au lieu de lib/pythonX.Y/.
+  if (process.platform === 'win32') return join(process.env.APPDATA ?? '', 'uv', 'tools', 'free-claude-code', 'Lib', ...fin)
   try {
     const base = join(homedir(), '.local', 'share', 'uv', 'tools', 'free-claude-code', 'lib')
-    const py = readdirSync(base).find((d) => d.startsWith('python'))
-    return join(base, py, 'site-packages', 'free_claude_code', 'api', 'admin_static', 'providers')
+    return join(base, readdirSync(base).find((d) => d.startsWith('python')), ...fin)
   } catch { return null }
 })()
 mkdirSync(DONNEES, { recursive: true })
