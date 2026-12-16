@@ -25,7 +25,14 @@ const env = readFileSync(join(homedir(), '.fcc', '.env'), 'utf8')
 // 2026-09-13, sonde en échec « clé absente » sur une clé bien présente). Même règle
 // que `cle()` dans models.mjs.
 const key = lireValeurEnv(env, 'NVIDIA_NIM_API_KEY')
-if (!key) throw new Error('NVIDIA_NIM_API_KEY absent de ~/.fcc/.env')
+// Poste sans clé NVIDIA (OpenRouter seul) : la sonde NIM n'a rien à tester. On vérifie
+// que le proxy local répond, sinon aucune campagne sans "probe" dans son spec ne démarre.
+if (!key) {
+  try { await fetch('http://127.0.0.1:8082/', { signal: AbortSignal.timeout(10_000) }) }
+  catch { console.error('pas de clé NVIDIA et proxy local muet sur :8082'); process.exit(1) }
+  console.log('pas de clé NVIDIA : sonde NIM sautée, proxy local joignable')
+  process.exit(0)
+}
 
 // Candidats plausibles pour du travail d'agent : assez gros, et connus pour
 // gérer les outils. La sonde tranche, pas cette liste.
