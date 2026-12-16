@@ -1,4 +1,4 @@
-# Installe FreeWorker + l'Atelier sous Windows (PowerShell).
+﻿# Installe FreeWorker + l'Atelier sous Windows (PowerShell).
 # Lancer : clic droit → « Exécuter avec PowerShell », ou : powershell -ExecutionPolicy Bypass -File installer-windows.ps1
 $ErrorActionPreference = 'Stop'
 $ici = Split-Path -Parent $MyInvocation.MyCommand.Path
