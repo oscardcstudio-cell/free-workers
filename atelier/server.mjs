@@ -34,7 +34,13 @@ const FCC_ENV = join(homedir(), '.fcc', '.env')
 const FCC_STATIC = (() => {
   const fin = ['site-packages', 'free_claude_code', 'api', 'admin_static', 'providers']
   // Windows : uv range ses outils sous %APPDATA%, avec Lib\ au lieu de lib/pythonX.Y/.
-  if (process.platform === 'win32') return join(process.env.APPDATA ?? '', 'uv', 'tools', 'free-claude-code', 'Lib', ...fin)
+  // Un uv lancé depuis une app empaquetée (MSIX) écrit dans son AppData virtualisé, pas dans le vrai.
+  if (process.platform === 'win32') {
+    const paquets = join(process.env.LOCALAPPDATA ?? '', 'Packages')
+    let racines = [process.env.APPDATA ?? '']
+    try { racines = racines.concat(readdirSync(paquets).map((p) => join(paquets, p, 'LocalCache', 'Roaming'))) } catch {}
+    return racines.map((r) => join(r, 'uv', 'tools', 'free-claude-code', 'Lib', ...fin)).find((d) => existsSync(d)) ?? null
+  }
   try {
     const base = join(homedir(), '.local', 'share', 'uv', 'tools', 'free-claude-code', 'lib')
     return join(base, readdirSync(base).find((d) => d.startsWith('python')), ...fin)

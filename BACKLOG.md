@@ -382,3 +382,7 @@ défaut. À faire : la sonde par défaut de `run.mjs` elle-même en Node sans d�
 - [ ] [free-workers] une section = fichier neuf (pas édition), 30 min/tour, lectures ciblées (capté 2026-10-17, projet réel)
 - [ ] [free-workers] clarifier périmètre du worker gratuit = écriture fichier neuf, jamais édition partagée (capté 2026-10-17, projet réel)
 - [ ] [free-workers] juge versionné par défaut (pas manuel) + sonde Windows-compatible + `.orchestrateur/` auto-ignoré (capté 2026-10-18, projet réel)
+
+## Poste Windows (2026-12-16)
+- [ ] `npm test` échoue sous Windows (ERR_UNSUPPORTED_ESM_URL_SCHEME : import par chemin absolu, passer par pathToFileURL).
+- [ ] Atelier : libellés « Ton Mac » affichés aussi sous Windows ; carte OpenRouter en « upstream (HTTP 404) » alors que « Tester » réussit.
