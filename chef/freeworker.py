@@ -30,7 +30,7 @@ def journal(nom):
 def verifier():
     """Une ligne par point, en anglais simple : c'est une IA qui lit. Les clés ne sont jamais lues."""
     dit = lambda etat, texte: print(f'{etat:8} {texte}', flush=True)
-    commande = os.path.expanduser('~/.local/bin/freeworker' + ('.cmd' if os.name == 'nt' else ''))
+    commande = os.path.normpath(os.path.expanduser('~/.local/bin/freeworker' + ('.cmd' if os.name == 'nt' else '')))
     if not os.path.exists(commande): commande = f'{sys.executable} {os.path.realpath(__file__)}'
     if not gratuit.preparer(90):
         dit('MISSING', 'the local services did not start')
@@ -38,15 +38,15 @@ def verifier():
         dit('NEXT', 'run the installer again, then: ' + commande + ' check'); return 1
     dit('OK', f'local services running, Atelier at {URL}')
     import ordre
-    for _ in range(10):          # au premier démarrage, le catalogue des modèles met quelques secondes
+    for essai in range(4):       # au premier démarrage, le catalogue des modèles arrive après quelques secondes
+        if essai: time.sleep(5)
         try: ordre.ecrit(); gratuit.charger()
         except Exception: pass
-        branches = {m.split('/')[0] for m in gratuit.AUTO}
-        if os.path.exists(gratuit.ORDRE) and branches: break
-        time.sleep(2)
+        r = subprocess.run([sys.executable, os.path.join(ICI, 'fw'), 'Reply with exactly this word: ready', '--max', '60'], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf8', errors='replace')
+        pret = r.returncode == 0 and bool(r.stdout.strip())
+        if pret: break
+    branches = {m.split('/')[0] for m in gratuit.AUTO}
     dit('OK', 'free models, best first: ' + ', '.join(gratuit.PETIT[:3]))
-    r = subprocess.run([sys.executable, os.path.join(ICI, 'fw'), 'Reply with exactly this word: ready', '--max', '120'], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf8', errors='replace')
-    pret = r.returncode == 0 and bool(r.stdout.strip())
     if pret: dit('OK', 'a free model answered: ' + (re.findall(r'\[fw .*?\]', r.stderr) or ['yes'])[-1])
     else: dit('MISSING', 'no free model answered: ' + (r.stderr.strip() or r.stdout.strip())[-400:])
     if os.name == 'nt': dit('NOTE', 'no sandbox on native Windows: --juge needs --libre, so read the produced code first')

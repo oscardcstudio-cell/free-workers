@@ -48,7 +48,8 @@ else
 fi
 PY="$(uv tool dir)/free-claude-code/bin/python"
 # First install only: Kilo's free models answer without any account, so FreeWorker works before any key is added.
-[ -e "$HOME/.fcc/.env" ] || (umask 077; printf 'HOST=127.0.0.1\nKILO_API_KEY=anonymous\n' >"$HOME/.fcc/.env")
+# MODEL: the proxy's own default needs an NVIDIA key.
+[ -e "$HOME/.fcc/.env" ] || (umask 077; printf 'HOST=127.0.0.1\nKILO_API_KEY=anonymous\nMODEL=kilo/kilo-auto/free\n' >"$HOME/.fcc/.env")
 
 # 4. Commands
 launcher() { rm -f "$BIN/$1"; printf '#!/bin/sh\nexport PATH="%s/node/bin:%s:$PATH"\nexec %s "$@"\n' "$BASE" "$BIN" "$2" >"$BIN/$1"; chmod +x "$BIN/$1"; }

@@ -73,3 +73,10 @@ jobs:
       - name: Second run updates
         if: runner.os != 'Windows'
         run: curl -fsSL "https://raw.githubusercontent.com/$FREEWORKER_REPO/$FREEWORKER_REF/install.sh" | bash 2>&1 | tee log2.txt || true; grep -q "OK .*local services running" log2.txt
+      - name: Second run updates (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/%FREEWORKER_REPO%/%FREEWORKER_REF%/install.ps1 | iex" > log2.txt 2>&1
+          type log2.txt
+          findstr /C:"local services running" log2.txt

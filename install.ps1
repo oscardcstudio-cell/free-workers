@@ -72,7 +72,8 @@ try {
     if ($script:code -ne 0) { throw "the proxy did not install: $($script:out -join ' ')" }
   }
   # First install only: Kilo's free models answer without any account, so FreeWorker works before any key is added.
-  if (-not (Test-Path "$HOME\.fcc\.env")) { [IO.File]::WriteAllText("$HOME\.fcc\.env", "HOST=127.0.0.1`nKILO_API_KEY=anonymous`n") }
+  # MODEL: the proxy's own default needs an NVIDIA key.
+  if (-not (Test-Path "$HOME\.fcc\.env")) { [IO.File]::WriteAllText("$HOME\.fcc\.env", "HOST=127.0.0.1`nKILO_API_KEY=anonymous`nMODEL=kilo/kilo-auto/free`n") }
   # 5. Commands and shortcut. The active code page is set by the launcher, so accents in the user name work.
   function Launcher($name, $command) {
     [IO.File]::WriteAllText("$bin\$name.cmd", "@echo off`r`nchcp 65001 >nul`r`nsetlocal`r`nset `"PYTHONUTF8=1`"`r`nset `"PATH=$base\node;$bin;%PATH%`"`r`n$command %*`r`n")
