@@ -6,6 +6,7 @@
   freeworker "question" file.py:1-300     a free model reads the file for you and answers, quoting lines
   freeworker "instruction" -o new.py --juge "command"         writes a file and checks it, 3 tries
   freeworker "instruction" -e file.js:10-80 --juge "command"  edits a file; put back as it was if the command fails
+  freeworker team plan.json               several free models on the same project at once (freeworker team --help)
   freeworker --help                       every option
 
 Guide for AI assistants: AGENTS.md, next to this folder."""
@@ -62,4 +63,5 @@ if __name__ == '__main__':
     if len(sys.argv) < 2: print(__doc__); sys.exit(2)
     if sys.argv[1:] == ['check']: sys.exit(verifier())
     if sys.argv[1:] == ['open']: sys.exit(ouvrir())
+    if sys.argv[1] == 'team': import equipe; sys.exit(equipe.main(sys.argv[2:]))
     runpy.run_path(os.path.join(ICI, 'fw'), run_name='__main__')

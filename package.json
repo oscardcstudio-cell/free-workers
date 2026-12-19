@@ -12,7 +12,7 @@
   "scripts": {
     "test": "node test/seal.test.mjs && node test/isolate.test.mjs && node test/isolate-leak.test.mjs && node test/leak-recover.test.mjs && node test/probe-gate.test.mjs && node test/unjudged.test.mjs && node test/write-perimeter.test.mjs && node test/verdict-stamp.test.mjs && node test/ignore-claude-dirs.test.mjs && node test/probe-env.test.mjs && node test/cli-judge.test.mjs",
     "test:atelier": "node atelier/test/estimation-tour-sans-modele.test.mjs && node atelier/test/file.test.mjs && node atelier/test/plafonds.test.mjs && node atelier/test/veille.test.mjs",
-    "test:chef": "python3 chef/test_campagne.py",
+    "test:chef": "python3 chef/test_campagne.py && python3 chef/test_equipe.py",
     "models": "node src/models.mjs",
     "probe": "node src/probe.mjs"
   },

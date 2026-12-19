@@ -19,6 +19,7 @@ jobs:
         with: { python-version: "3.12" }
       - run: npm run test:atelier
       - run: python chef/test_campagne.py
+      - run: python chef/test_equipe.py
       - run: python chef/fw --help
       - name: Fenêtre macOS
         if: runner.os == 'macOS'

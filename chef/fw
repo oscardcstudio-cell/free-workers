@@ -37,9 +37,12 @@ def local_charge():
         return bool(ms)
     except Exception: return False
 
-def demander(texte, tok, maxi, fort=False):
+def demander(texte, tok, maxi, fort=False, essai=0):
     chaine = [m for m in (gratuit.FORT if fort else gratuit.PETIT if tok < 5000 else gratuit.GROS) if not gratuit.repos(m)]
     if not chaine: raise RuntimeError('tous les modèles sont au repos')
+    if os.environ.get('FREEWORKER_RANG', '').isdigit():      # en équipe : chacun commence chez un autre fournisseur, et en change à chaque essai
+        fs = list(dict.fromkeys(m.split('/')[0] for m in chaine)); f = fs[(int(os.environ['FREEWORKER_RANG']) + essai) % len(fs)]
+        chaine.sort(key=lambda m: m.split('/')[0] != f)
     q, erreurs, lances, t0, stop = queue.Queue(), [], 0, time.time(), threading.Event()
     def un(m):
         try:
@@ -109,17 +112,17 @@ def editer(texte, rep):
     return texte, ''
 
 SANS_BAC = 'aucun bac à sable ici (Linux : installe bubblewrap ; Windows : passe par WSL). --libre lance le juge sans protection : relis le code avant'
-def juger(cmd, fichier, libre):
+def juger(cmd, fichier, libre, ou=None, delai=120):
     """Lance le juge, en bac à sable sauf --libre : le code vient d'un modèle, il ne doit ni sortir ni écrire ailleurs."""
-    ici = [os.path.realpath(p) for p in (os.getcwd(), os.path.dirname(os.path.abspath(fichier)))]
+    ou = ou or os.getcwd(); ici = [os.path.realpath(p) for p in (ou, os.path.dirname(os.path.abspath(fichier)))]
     if os.path.expanduser('~') in ici: ici = ici[1:] if ici[0] == os.path.expanduser('~') else ici[:1]
     ok = ''.join(f'(subpath {json.dumps(p)})' for p in ici + ['/private/tmp', '/private/var/folders', '/dev'])
     if libre: cmd = cmd if os.name == 'nt' else ['/bin/sh', '-c', cmd]
     elif shutil.which('sandbox-exec'): cmd = ['sandbox-exec', '-p', f'(version 1)(allow default)(deny network*)(deny file-write*)(allow file-write* {ok})', '/bin/sh', '-c', cmd]
-    elif shutil.which('bwrap'): cmd = ['bwrap', '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--bind', '/tmp', '/tmp', *(x for p in ici for x in ('--bind', p, p)), '--unshare-net', '--die-with-parent', '--chdir', os.getcwd(), '/bin/sh', '-c', cmd]
+    elif shutil.which('bwrap'): cmd = ['bwrap', '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--bind', '/tmp', '/tmp', *(x for p in ici for x in ('--bind', p, p)), '--unshare-net', '--die-with-parent', '--chdir', ou, '/bin/sh', '-c', cmd]
     else: return False, SANS_BAC
-    try: r = subprocess.run(cmd, capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL, shell=isinstance(cmd, str))
-    except subprocess.TimeoutExpired: return False, 'le juge a dépassé 120 s'
+    try: r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf8', errors='replace', timeout=delai, stdin=subprocess.DEVNULL, shell=isinstance(cmd, str), cwd=ou)
+    except subprocess.TimeoutExpired: return False, f'le juge a dépassé {delai} s'
     return r.returncode == 0, (r.stdout + r.stderr)[-1500:]
 
 def entree_donnee():
@@ -162,7 +165,7 @@ def main():
     for essai in range(3 if a.juge else 1):
         reste = fin - time.time()
         if reste < 8: sys.exit(f'fw: {a.max} s dépassées, fais-le toi-même. Dernière erreur :\n{msg[-400:]}')
-        try: m, s, d = demander(base + suite, tok, reste, a.fort)
+        try: m, s, d = demander(base + suite, tok, reste, a.fort, essai)
         except RuntimeError as e: sys.exit(f'fw: échec ({e})')
         info = f'[fw {m} {d:.0f}s, ~{tok} tokens lus]'
         if not a.o and not a.e: print(citations(s, a.fichiers) if a.fichiers else s); print(info, file=sys.stderr); return
@@ -186,4 +189,4 @@ def main():
         if ok: print(f'{a.o} écrit, {code.count(chr(10))} lignes, juge OK (essai {essai+1}) {info}'); return
         suite = f'\n\nTa version précédente :\n```\n{code}```\nLa vérification a échoué :\n{msg}\nCorrige et redonne le fichier complet.'
     sys.exit(f'fw: juge refusé après 3 essais, dernière erreur :\n{msg[-500:]}')
-main()
+if __name__ == '__main__': main()
