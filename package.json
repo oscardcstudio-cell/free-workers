@@ -1,6 +1,6 @@
 {
   "name": "free-workers",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "Boucle d'exécution autonome sur tokens gratuits, avec juge scripté et scellé. Le CLI Claude orchestre, il n'exécute pas.",
   "type": "module",
   "bin": {
@@ -21,6 +21,8 @@
     "scripts",
     "atelier",
     "chef",
+    "install.sh",
+    "install.ps1",
     "AGENTS.md"
   ],
   "engines": {

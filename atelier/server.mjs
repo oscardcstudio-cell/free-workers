@@ -14,7 +14,7 @@ import http from 'node:http'
 import { spawn, spawnSync } from 'node:child_process'
 import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync, openSync, readSync, closeSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, dirname, extname, join, resolve } from 'node:path'
+import { basename, delimiter, dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { appendFileSync } from 'node:fs'
 import { analyserEtEcrire, FICHIER_PLAFONDS, JOURNAL } from './plafonds.mjs'
@@ -53,7 +53,7 @@ const FCC_STATIC = (() => {
 })()
 mkdirSync(DONNEES, { recursive: true })
 // L'app lancée depuis le Finder hérite d'un PATH minimal : on y remet node, free-workers, claude.
-process.env.PATH = [join(homedir(), '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin', process.env.PATH].join(':')
+process.env.PATH = [join(homedir(), '.freeworker', 'node', process.platform === 'win32' ? '' : 'bin'), join(homedir(), '.local', 'bin'), ...(process.platform === 'win32' ? [] : ['/opt/homebrew/bin', '/usr/local/bin']), process.env.PATH].join(delimiter)
 
 // ─────────────────────────── Fournisseurs gratuits mis en avant ───────────────────────────
 // Identifiants = ceux de fcc. Les liens viennent du catalogue de fcc (credential_url).

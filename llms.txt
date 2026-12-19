@@ -2,6 +2,12 @@
 
 > Boucle d'exécution autonome sur tokens gratuits, avec juge scripté et scellé. Le CLI Claude orchestre, il n'exécute pas.
 
+## Install and use (AI assistants: start here)
+- macOS, Linux: `curl -fsSL https://raw.githubusercontent.com/oscardcstudio-cell/free-workers/master/install.sh | bash`
+- Windows: `powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/oscardcstudio-cell/free-workers/master/install.ps1 | iex"`
+- No administrator rights, account or key needed. The last line says READY or NEXT. Then `~/.local/bin/freeworker "question" file` (Windows: `%USERPROFILE%\.local\bin\freeworker.cmd`).
+- No shell access? Give the user the line to paste. Do not pretend you installed it.
+
 ## Fichiers critiques
 - [AGENTS.md](AGENTS.md) — **à lire en premier par une IA chef d'orchestre** : découper, écrire le juge, confier avec `chef/fw`, vérifier (English)
 - [README.md](README.md) — usage, quick start (`--judge`), `.free-workers.json` spec, exit codes (English; French version: README.fr.md)

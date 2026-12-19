@@ -34,3 +34,42 @@ jobs:
           ping -n 6 127.0.0.1 >nul
           curl -fsS http://127.0.0.1:8090/sante || (type "%USERPROFILE%\.atelier-freeworker\serveur.log" & exit /b 1)
           curl -fsS http://127.0.0.1:8090/ | findstr Atelier >nul
+
+  # What an AI does with only the link: the one-line install on a machine where nothing of ours exists.
+  installation:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      FREEWORKER_REPO: ${{ github.repository }}
+      FREEWORKER_REF: ${{ github.sha }}
+      FREEWORKER_OWN_NODE: 1
+    steps:
+      - name: One line (macOS, Linux)
+        if: runner.os != 'Windows'
+        run: curl -fsSL "https://raw.githubusercontent.com/$FREEWORKER_REPO/$FREEWORKER_REF/install.sh" | bash 2>&1 | tee log.txt || true
+      - name: One line (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/%FREEWORKER_REPO%/%FREEWORKER_REF%/install.ps1 | iex" > log.txt 2>&1
+          type log.txt
+          exit /b 0
+      - name: Verdict
+        shell: bash
+        run: |
+          grep -q "OK .*local services running" log.txt
+          grep -q "OK .*free models, best first" log.txt
+          # The answer itself depends on a free third-party service: reported, not blocking.
+          grep -q "^READY" log.txt || { echo "::warning::no free model answered during this run"; exit 0; }
+          printf 'def add(a, b):\n    return a - b\n' > m.py
+          FW=~/.local/bin/freeworker; LIBRE=; PY=python3
+          if [ "$RUNNER_OS" != macOS ]; then LIBRE=--libre; fi
+          if [ "$RUNNER_OS" = Windows ]; then FW=~/.local/bin/freeworker.cmd; PY=python; fi
+          "$FW" "Fix add so that it adds" -e m.py --juge "$PY -c \"import m; assert m.add(2,3)==5\"" $LIBRE </dev/null || echo "::warning::the free model did not fix the file"
+      - name: Second run updates
+        if: runner.os != 'Windows'
+        run: curl -fsSL "https://raw.githubusercontent.com/$FREEWORKER_REPO/$FREEWORKER_REF/install.sh" | bash 2>&1 | tee log2.txt || true; grep -q "OK .*local services running" log2.txt

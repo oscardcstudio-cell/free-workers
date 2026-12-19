@@ -11,6 +11,15 @@ process séparé branché sur un proxy local qui route vers des fournisseurs gra
 **Une IA comme chef d'orchestre ?** Fais-lui lire [AGENTS.md](AGENTS.md) (en anglais) : Claude, Codex, Gemini ou
 tout agent qui a un terminal peut confier de petites tâches aux modèles gratuits et les vérifier.
 
+**Tu as juste une IA ?** Envoie-lui le lien de ce dépôt et dis-lui « installe et utilise ça ». Si elle a un terminal,
+elle fait tout. Sinon (Claude gratuit dans le navigateur ou sur téléphone), elle te donne une ligne à coller toi-même :
+
+- Mac ou Linux, dans Terminal : `curl -fsSL https://raw.githubusercontent.com/oscardcstudio-cell/free-workers/master/install.sh | bash`
+- Windows, dans PowerShell : `powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/oscardcstudio-cell/free-workers/master/install.ps1 | iex"`
+
+Pas de compte, de clé ni de droits administrateur au départ : des modèles gratuits répondent tout de suite (environ
+200 demandes par heure). Pour en avoir plus, ajoute tes clés gratuites dans « Comptes & jauges ».
+
 ## Installation rapide (avec l'Atelier)
 
 L'**Atelier FreeWorker** (dossier [`atelier/`](atelier/)) est une petite app de chat locale par-dessus
@@ -19,14 +28,13 @@ fournisseur, on lance des campagnes, on les fragmente en parallèle et on les me
 
 | Système | Installation |
 |---|---|
-| macOS | `./installer-mac.sh` → l'app « Atelier FreeWorker » est construite dans `~/Applications` (il faut les outils d'Apple : `xcode-select --install`) |
-| Windows | `powershell -ExecutionPolicy Bypass -File installer-windows.ps1` → raccourci sur le Bureau |
-| Linux | `npm install -g .` puis `atelier/lancer-atelier.sh` |
+| macOS | `./install.sh` → l'app « Atelier FreeWorker » est construite dans `~/Applications` si les outils d'Apple sont là (`xcode-select --install`), sinon l'Atelier s'ouvre dans le navigateur |
+| Windows | `powershell -ExecutionPolicy Bypass -File install.ps1` → raccourci sur le Bureau |
+| Linux | `./install.sh` puis `~/.local/bin/freeworker open` |
 
-Il faut d'abord : **Node.js 20+**, **Claude Code** (le CLI), et le proxy **free-claude-code**
-(`uv tool install free-claude-code`, licence AGPL, projet séparé). **Ollama** est facultatif (modèle
-local de secours) et n'est jamais lancé à ta place. Les installeurs vérifient tout ça et disent quoi installer ; ils ne téléchargent
-rien eux-mêmes.
+L'installeur télécharge ce qui manque depuis les sites officiels, dans tes dossiers : **Node.js**, **uv** et le proxy
+**free-claude-code** (licence AGPL, projet séparé). Il n'installe pas **Claude Code**, utile seulement à la boucle `free-workers`.
+**Ollama** est facultatif (modèle local de secours) et n'est jamais lancé à ta place.
 
 À l'ouverture, **une seule fenêtre** apparaît ; le proxy et le serveur démarrent sans rien afficher. Sur Mac c'est
 une vraie petite app, sous Windows une fenêtre Edge sans onglets (ou le navigateur si Edge manque), sous Linux le navigateur.

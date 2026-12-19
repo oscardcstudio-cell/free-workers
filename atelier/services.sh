@@ -3,7 +3,7 @@
 # Ne fait rien si c'est déjà lancé. Ollama n'est pas lancé : il est facultatif, ouvre-le toi-même si tu veux un modèle local.
 ICI="$(cd "$(dirname "$0")" && pwd)"
 set -m   # chaque service a son propre groupe : il survit à ce script, même lancé par launchd ou cron
-export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+export PATH="$HOME/.freeworker/node/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 # Ouverte depuis le Dock, une app n'a pas le PATH du terminal (nvm, volta…) : on le demande au shell de l'utilisateur.
 command -v node >/dev/null || PATH="$PATH:$("${SHELL:-/bin/sh}" -lic 'printf "\n%s" "$PATH"' 2>/dev/null </dev/null | tail -1)"
 mkdir -p "$HOME/.atelier-freeworker" "$HOME/.fcc"
@@ -18,6 +18,6 @@ if ! ecoute 8090; then
     NOM="gui/$(id -u)/$(basename "$AGENT" .plist)"
     launchctl print "$NOM" >/dev/null 2>&1 || launchctl bootstrap "gui/$(id -u)" "$AGENT"
     launchctl kickstart "$NOM"
-  else nohup node "$ICI/server.mjs" </dev/null >> "$HOME/.atelier-freeworker/serveur.log" 2>&1 & fi
+  else nohup node "$ICI/server.mjs" </dev/null >> "$HOME/.atelier-freeworker/serveur.log" 2>&1 & echo $! > "$HOME/.atelier-freeworker/serveur.pid"; fi
 fi
 exit 0

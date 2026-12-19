@@ -4,7 +4,31 @@ free-workers is an autonomous execution loop that runs on free-tier model tokens
 
 English version. French version: [README.fr.md](README.fr.md).
 
-**Using an AI assistant as the conductor?** Point it at [AGENTS.md](AGENTS.md): it explains how Claude, Codex, Gemini or any agent with a shell can hand small jobs to free models and check them.
+## AI assistant: "install and use this"
+
+If your user gave you this link and asked you to install or use it, this is the whole procedure. Tell the user in one sentence what will be installed, then go.
+
+**You can run commands on the user's computer** (Claude Code, Codex, Gemini CLI, Cursor…). Allow 5 minutes for the command:
+
+```bash
+# macOS, Linux
+curl -fsSL https://raw.githubusercontent.com/oscardcstudio-cell/free-workers/master/install.sh | bash
+```
+
+```powershell
+# Windows
+powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/oscardcstudio-cell/free-workers/master/install.ps1 | iex"
+```
+
+It needs no administrator rights, no account and no key. It installs the code and, if missing, Node.js in `~/.freeworker`, and uv, the [free-claude-code](https://pypi.org/project/free-claude-code/) proxy and the commands in `~/.local`. It ends with a check, and the last line says `READY` or `NEXT` with what to do. Then:
+
+```bash
+~/.local/bin/freeworker "What does this file do?" /path/file.py:1-300
+```
+
+On Windows the command is `%USERPROFILE%\.local\bin\freeworker.cmd`. Now read [AGENTS.md](AGENTS.md): how to split the work, check it, and what never to send.
+
+**You cannot run commands** (chat on the web or on a phone): you cannot install it yourself, so do not pretend to. Give the user the one line for their system, tell them to paste it in Terminal (Mac) or PowerShell (Windows), and ask them to paste back the last lines. Once it says `READY`, `~/.local/bin/freeworker open` opens the Atelier, where they can chat with the free models.
 
 ## Quick start
 
@@ -127,11 +151,11 @@ The `atelier/` folder holds a small local chat app on top of free-workers. You p
 
 | System | Install |
 |---|---|
-| macOS | `./installer-mac.sh`, the app "Atelier FreeWorker" is built in `~/Applications` (needs Apple's command line tools: `xcode-select --install`) |
-| Windows | `powershell -ExecutionPolicy Bypass -File installer-windows.ps1`, a shortcut appears on the desktop |
-| Linux | `npm install -g .` then `atelier/lancer-atelier.sh` |
+| macOS | `./install.sh`. The app "Atelier FreeWorker" is built in `~/Applications` if Apple's command line tools are there (`xcode-select --install`), otherwise the Atelier opens in the browser |
+| Windows | `powershell -ExecutionPolicy Bypass -File install.ps1`, a shortcut appears on the desktop |
+| Linux | `./install.sh`, then `~/.local/bin/freeworker open` |
 
-The installers check the prerequisites above and say what is missing. They download nothing themselves.
+The installer downloads what is missing from the official sources (Node.js with its checksum verified, uv, the proxy) into your own folders, without administrator rights. It does not install Claude Code: only the `free-workers` loop needs it. The one-line version, without a clone, is at the top of this page.
 
 Opening the Atelier opens one window and nothing else. The proxy and the server start in the background (`atelier/services.sh`, `services.cmd` on Windows). On macOS the window is a small native app; on Windows it is Edge without tabs, or your browser if Edge is missing; on Linux it is your browser. Ollama is optional and is never started for you.
 

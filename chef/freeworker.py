@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""freeworker: hand small jobs to free AI models, and check them.
+
+  freeworker check                        is everything ready? says what to do next (exit 0 = ready)
+  freeworker open                         opens the Atelier (chat, accounts, gauges)
+  freeworker "question" file.py:1-300     a free model reads the file for you and answers, quoting lines
+  freeworker "instruction" -o new.py --juge "command"         writes a file and checks it, 3 tries
+  freeworker "instruction" -e file.js:10-80 --juge "command"  edits a file; put back as it was if the command fails
+  freeworker --help                       every option
+
+Guide for AI assistants: AGENTS.md, next to this folder."""
+import os, re, runpy, shutil, subprocess, sys, time, webbrowser
+ICI = os.path.dirname(os.path.realpath(__file__)); sys.path.insert(0, ICI)
+for _s in (sys.stdout, sys.stderr): _s.reconfigure(encoding='utf8', errors='replace')
+import gratuit
+URL = gratuit.A
+
+def ouvrir():
+    if not gratuit.preparer(): print('MISSING  the local services did not start, run: freeworker check'); return 1
+    app = os.path.expanduser('~/Applications/Atelier FreeWorker.app')
+    if sys.platform == 'darwin' and os.path.exists(app): subprocess.run(['open', app])
+    elif os.name == 'nt' and os.path.exists(r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'): subprocess.Popen([r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', '--app=' + URL])
+    else: webbrowser.open(URL)
+    print(f'OK       Atelier opened ({URL})'); return 0
+
+def journal(nom):
+    try: return ' | '.join(l.strip()[:160] for l in open(os.path.expanduser(nom), encoding='utf8', errors='replace').read().splitlines()[-4:])
+    except OSError: return 'no log'
+
+def verifier():
+    """Une ligne par point, en anglais simple : c'est une IA qui lit. Les clés ne sont jamais lues."""
+    dit = lambda etat, texte: print(f'{etat:8} {texte}', flush=True)
+    commande = os.path.expanduser('~/.local/bin/freeworker' + ('.cmd' if os.name == 'nt' else ''))
+    if not os.path.exists(commande): commande = f'{sys.executable} {os.path.realpath(__file__)}'
+    if not gratuit.preparer(90):
+        dit('MISSING', 'the local services did not start')
+        dit('', 'proxy log: ' + journal('~/.fcc/server.log')); dit('', 'server log: ' + journal('~/.atelier-freeworker/serveur.log'))
+        dit('NEXT', 'run the installer again, then: ' + commande + ' check'); return 1
+    dit('OK', f'local services running, Atelier at {URL}')
+    import ordre
+    for _ in range(10):          # au premier démarrage, le catalogue des modèles met quelques secondes
+        try: ordre.ecrit(); gratuit.charger()
+        except Exception: pass
+        branches = {m.split('/')[0] for m in gratuit.AUTO}
+        if os.path.exists(gratuit.ORDRE) and branches: break
+        time.sleep(2)
+    dit('OK', 'free models, best first: ' + ', '.join(gratuit.PETIT[:3]))
+    r = subprocess.run([sys.executable, os.path.join(ICI, 'fw'), 'Reply with exactly this word: ready', '--max', '120'], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf8', errors='replace')
+    pret = r.returncode == 0 and bool(r.stdout.strip())
+    if pret: dit('OK', 'a free model answered: ' + (re.findall(r'\[fw .*?\]', r.stderr) or ['yes'])[-1])
+    else: dit('MISSING', 'no free model answered: ' + (r.stderr.strip() or r.stdout.strip())[-400:])
+    if os.name == 'nt': dit('NOTE', 'no sandbox on native Windows: --juge needs --libre, so read the produced code first')
+    elif not (shutil.which('sandbox-exec') or shutil.which('bwrap')): dit('NOTE', 'no sandbox: --juge needs the package "bubblewrap" (ask the user), or --libre after reading the code')
+    if not shutil.which('claude'): dit('NOTE', 'Claude Code not found: only the long loop "free-workers" needs it, everything else works')
+    if branches <= {'kilo'}: dit('NOTE', 'running without any account: about 200 requests per hour. For more, the user adds free keys in the Atelier, "Comptes & jauges"')
+    dit('NOTE', 'prompts go to free third-party models that may keep them: nothing secret or personal')
+    if pret: dit('READY', f'use: {commande} "question" file')
+    else: dit('NEXT', f'wait a minute and run: {commande} check. If it fails again, run: {commande} open, and the user adds a free key in "Comptes & jauges"')
+    return 0 if pret else 1
+
+if __name__ == '__main__':
+    if len(sys.argv) < 2: print(__doc__); sys.exit(2)
+    if sys.argv[1:] == ['check']: sys.exit(verifier())
+    if sys.argv[1:] == ['open']: sys.exit(ouvrir())
+    runpy.run_path(os.path.join(ICI, 'fw'), run_name='__main__')
