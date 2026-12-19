@@ -3,6 +3,7 @@ import importlib.machinery, importlib.util, os, subprocess, sys, tempfile
 ICI = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, ICI); T = os.path.realpath(tempfile.mkdtemp())
 import lecons as L, maj; L.F = os.path.join(T, 'l.json')
 assert L.test_casse(L.CASSE + '\nsh: fuzz: command not found', 'a.py') and L.test_casse("python: can't open file 'test_a.py'", 'neuf.py')
+assert L.test_casse("'fuzz' is not recognized as an internal or external command,\noperable program or batch file.", 'a.py')
 assert not L.test_casse("ModuleNotFoundError: No module named 'neuf'", 'src/neuf.py') and not L.test_casse('AssertionError: 3 != 4', 'a.py')
 for _ in range(6): L.note_modele('x/nul', False); L.note_modele('x/bon', True)
 assert L.faibles() == {'x/nul'}

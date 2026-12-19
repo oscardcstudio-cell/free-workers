@@ -31,7 +31,7 @@ def test_casse(msg, fichier):
     """Raison si le test ne peut pas tourner, quoi que fasse le modèle. '' sinon. Un fichier manquant que la tâche doit créer est normal."""
     nom = os.path.splitext(os.path.basename(fichier))[0]
     for l in msg.splitlines():
-        if l.startswith(CASSE): return msg.strip()[-300:]
+        if l.startswith(CASSE) or re.search(r'is not recognized as an internal|pas reconnu en tant que commande', l): return msg.strip()[-300:]      # cmd.exe rend 1, pas 9009
         if re.search(r"can't open file|Cannot find module|No module named|unrecognized arguments|[Uu]nknown option|[Mm]issing script", l) and not re.search(r'(?<![\w-])' + re.escape(nom) + r'(?![\w-])', l): return l.strip()[-300:]
     return ''
 
