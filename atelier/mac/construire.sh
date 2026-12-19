@@ -2,7 +2,7 @@
 # Construit « Atelier FreeWorker.app » : mac/construire.sh [dossier de destination, par défaut ~/Applications]
 set -e
 ICI="$(cd "$(dirname "$0")" && pwd)"; ATELIER="$(dirname "$ICI")"; DEST="${1:-$HOME/Applications}"
-VERSION="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$ATELIER/../package.json" 2>/dev/null)"; VERSION="${VERSION:-0.9.0}"
+VERSION="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$ATELIER/../package.json" 2>/dev/null || true)"; VERSION="${VERSION:-0.9.0}"
 command -v swiftc >/dev/null && swiftc --version >/dev/null 2>&1 || { echo "Il manque les outils d'Apple : xcode-select --install"; exit 3; }
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT; APP="$TMP/Atelier FreeWorker.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$DEST"
