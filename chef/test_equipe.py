@@ -2,7 +2,7 @@
 import os, subprocess, sys, tempfile, threading
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import equipe
-T = os.path.realpath(tempfile.mkdtemp()); equipe.DOSSIER = os.path.join(T, 'copies'); PY = f'"{sys.executable}" -B'
+T = os.path.realpath(tempfile.mkdtemp()); equipe.lecons.F = os.path.join(T, 'lecons.json'); equipe.DOSSIER = os.path.join(T, 'copies'); PY = f'"{sys.executable}" -B'
 def g(d, *a): return subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', '-C', d, *a], capture_output=True, text=True, check=True).stdout.strip()
 def ecrire(d, f, s):
     os.makedirs(os.path.dirname(os.path.join(d, f)), exist_ok=True); open(os.path.join(d, f), 'w', encoding='utf8', newline='\n').write(s)
@@ -64,6 +64,13 @@ def rate(t, ou, rang, intact):
     return False, 'rien'
 c, e = lancer(d, [{'name': n, 'do': 'x', 'edit': 'a.txt', 'judge': a_t_il('a.txt', 'zzz')} for n in ('plante', 'echoue')], rate)
 assert c == 1 and 'boum' in e.lignes and e.branche not in g(d, 'branch', '--list', 'freeworker/*'), e.lignes
+
+# La même panne trois fois de suite : le reste n'est pas lancé. Un juge impossible à lancer : aucun modèle appelé.
+def panne(t, ou, rang, intact): appels.append(t['name']); return False, f'erreur {rang}: dossier absent'
+appels = []; c, e = lancer(d, [{'name': f't{n}', 'do': 'x', 'edit': 'a.txt', 'judge': a_t_il('a.txt', 'zzz')} for n in range(8)], panne, parallele=1)
+assert c == 1 and len(appels) == 3 and len(e.etat) == 8, (appels, e.lignes)
+appels = []; c, e = lancer(d, [{'name': n, 'do': 'x', 'edit': 'a.txt', 'judge': j} for n, j in (('p', 'commande-inconnue-xyz'), ('q', f'{PY} pas-la.py'))], panne)
+assert c == 1 and not appels and e.lignes.count('cannot run') == 2, e.lignes
 
 # 5. Refusé avant de commencer.
 ok = {'name': 'p', 'do': 'x', 'edit': 'a.txt', 'judge': 'x'}

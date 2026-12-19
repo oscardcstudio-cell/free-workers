@@ -24,7 +24,7 @@ Options: --project DIR  --parallel N (default: one per free provider, 2 to 6)  -
 Commit your work first: the copies start from the last commit. Exit: 0 all merged, 1 some set aside, 2 nothing started."""
 import argparse, contextlib, importlib.machinery, importlib.util, json, os, re, shutil, signal, subprocess, sys, threading, time
 ICI = os.path.dirname(os.path.realpath(__file__)); sys.path.insert(0, ICI)
-import gratuit
+import gratuit, lecons
 _l = importlib.machinery.SourceFileLoader('fw_module', os.path.join(ICI, 'fw')); _s = importlib.util.spec_from_loader('fw_module', _l)
 fw = importlib.util.module_from_spec(_s); _b, sys.dont_write_bytecode = sys.dont_write_bytecode, True; _l.exec_module(fw); sys.dont_write_bytecode = _b
 DOSSIER = os.path.expanduser('~/.atelier-freeworker/equipe')
@@ -88,8 +88,11 @@ class Equipe:
         f = {m.split('/')[0] for m in gratuit.PETIT + gratuit.GROS}
         self.n = min(6, parallele or max(2, len(f)), len(self.taches)); self.places = threading.Semaphore(self.n)
         self.id = time.strftime('%m%d-%H%M%S-') + os.urandom(2).hex(); self.branche = 'freeworker/' + self.id
-        self.d = os.path.join(DOSSIER, self.id); self.etat, self.reunies, self.gardees, self.enfants = {}, [], [], set()
+        self.d = os.path.join(DOSSIER, self.id); self.etat, self.reunies, self.gardees, self.enfants, self.rates = {}, [], [], set(), []
         self.v_git, self.v_fusion, self.v_dire, self.finie, self.dire = threading.Lock(), threading.Lock(), threading.Lock(), {t['name']: threading.Event() for t in self.taches}, dire
+
+    def pareil(self):      # une nuit, 74 fois la même erreur : on s'arrête à 3
+        return len(self.rates) >= 3 and not self.reunies and len(set(self.rates[-3:])) == 1
 
     def dit(self, etat, texte):
         with self.v_dire: self.dire(f'{etat:8} {texte}')
@@ -144,17 +147,20 @@ class Equipe:
             rates = [a for a in t['after'] if self.etat.get(a) != 'MERGED']
             if rates: self.etat[nom] = 'ASIDE'; self.dit('ASIDE', f'{nom}: not started, it needs {", ".join(rates)}'); return
             with self.places:
+                if self.pareil(): raison = 'not started, the same failure keeps coming back: fix it first'; return
                 for essai in range(2):
                     with self.v_fusion: depart = self.tete if essai or t['after'] else self.base
                     ou = self.copie(f'{nom}-{essai}', depart)
                     try:
-                        if not essai and self.juger(t['judge'], ou, t['fichier'])[0]: self.dit('NOTE', f'{nom}: its judge already passes before any work, so it proves little')
+                        ok, msg = self.juger(t['judge'], ou, t['fichier']) if not essai else (False, ''); casse = '' if ok else lecons.test_casse(msg, t['fichier'])
+                        if casse: lecons.note_cause('broken judge'); raison = 'its judge cannot run, no model called: ' + casse; break
+                        if ok: self.dit('NOTE', f'{nom}: its judge already passes before any work, so it proves little')
                         git(ou, 'reset', '-q', '--hard')
                         os.makedirs(os.path.dirname(os.path.join(ou, t['fichier'])), exist_ok=True)
                         intact = depart == self.base or not git(ou, 'diff', '--name-only', self.base, depart, '--', t['fichier'])
                         self.dit('START' if not essai else 'REDO', f'{nom}: {t["fichier"]}' + (f' ({raison.splitlines()[0][:150]})' if essai else ''))
                         ok, msg = self.ouvrier(t, ou, rang + essai, intact)
-                        if not ok: raison = 'no free model passed its judge: ' + msg; break
+                        if not ok: self.rates.append(re.sub(r'\d+', '#', msg.replace(nom, '').replace(t['fichier'], '').strip().split('\n')[-1])); raison = 'no free model passed its judge: ' + msg; break
                         git(ou, 'add', '-f', '--', t['fichier'])       # seulement le fichier annoncé, rien de ce que le juge a pu écrire
                         if git(ou, 'diff', '--cached', '--quiet', rate=True).returncode == 0: raison = 'nothing was changed'; break
                         git(ou, 'commit', '-q', '-m', f'{nom}: {t["do"].strip().splitlines()[0][:100]}', '-m', f'Written by a free model ({msg})')

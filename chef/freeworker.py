@@ -7,6 +7,9 @@
   freeworker "instruction" -o new.py --juge "command"         writes a file and checks it, 3 tries
   freeworker "instruction" -e file.js:10-80 --juge "command"  edits a file; put back as it was if the command fails
   freeworker team plan.json               several free models on the same project at once (freeworker team --help)
+  freeworker lessons                      what past failures taught, and what to change
+  freeworker news                         new free AI offers found (searched every day)
+  freeworker update [--auto on]           installs the latest release if its tests pass here, goes back if it does not start
   freeworker --help                       every option
 
 Guide for AI assistants: AGENTS.md, next to this folder."""
@@ -59,9 +62,31 @@ def verifier():
     else: dit('NEXT', f'wait a minute and run: {commande} check. If it fails again, run: {commande} open, and the user adds a free key in "Comptes & jauges"')
     return 0 if pret else 1
 
+def nouvelles(args):
+    import nouveautes
+    if not gratuit.preparer(): print('MISSING  the local services did not start'); return 1
+    if '--search' in args or not os.path.exists(nouveautes.F): sys.argv = ['nouveautes', '--idees', '3']; nouveautes.principal()
+    import json
+    for x in json.load(open(nouveautes.F, encoding='utf8'))['nouveautes'][-10:]:
+        print(f"{x['quand']}  {x['nom']}: {x['fort']} | {x['defaut']} | card: {x['carte']} | checked on the official page: {'yes' if x['confirme'] else 'no'} | {x['lien']}")
+    print('NOTE     the user creates the account and the key, then adds it in the Atelier, "Comptes & jauges"'); return 0
+
+def chaque_jour():
+    """Lancé une fois par jour par l'Atelier : offres gratuites, puis nouvelle version. Un échec de l'un n'empêche pas l'autre."""
+    import maj, nouveautes
+    sys.argv = ['nouveautes']
+    for f in (nouveautes.principal, lambda: maj.main([], seul=True)):
+        try: f()
+        except (Exception, SystemExit) as e: print(f'SKIPPED  {type(e).__name__}: {str(e)[:200]}')
+    return 0
+
 if __name__ == '__main__':
     if len(sys.argv) < 2: print(__doc__); sys.exit(2)
     if sys.argv[1:] == ['check']: sys.exit(verifier())
     if sys.argv[1:] == ['open']: sys.exit(ouvrir())
     if sys.argv[1] == 'team': import equipe; sys.exit(equipe.main(sys.argv[2:]))
+    if sys.argv[1] == 'lessons': import lecons; sys.exit(lecons.main(sys.argv[2:]))
+    if sys.argv[1] == 'update': import maj; sys.exit(maj.main(sys.argv[2:]))
+    if sys.argv[1] == 'news': sys.exit(nouvelles(sys.argv[2:]))
+    if sys.argv[1:] == ['daily']: sys.exit(chaque_jour())
     runpy.run_path(os.path.join(ICI, 'fw'), run_name='__main__')

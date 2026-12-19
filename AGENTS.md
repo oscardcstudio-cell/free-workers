@@ -30,6 +30,7 @@ If the user wants you to use it in later sessions too, offer to add this line to
 | Understand a long file or log | `freeworker "precise question" file.py:1-900` |
 | Create one small checkable file | `freeworker "instruction" context.py -o new.py --juge "command"` |
 | Change an existing file | `freeworker "instruction" -e file.js:120-300 --juge "command"` |
+| **Several independent changes in one project** | `freeworker team plan.json` (below): they run at the same time |
 | Harder reasoning | add `--fort` |
 | Many similar small questions | `chef/campagne.py` (below) |
 | A job that needs tools and several turns | `free-workers --judge "command" --seal judge.mjs "instruction"` (see README) |
@@ -45,6 +46,39 @@ If the user wants you to use it in later sessions too, offer to add this line to
 5. Two failures on the same piece: cut it smaller, or do it yourself.
 
 A call usually takes 1 to 35 seconds. Run it in the background and move on to something else.
+
+## Several changes at once: use the team
+
+Free models are slow one after the other. As soon as a job splits into two or more independent changes, do not run them in a row: write a plan and run the team. Each task gets its own copy of the project (git worktree) and starts on a different provider. Those that pass are merged one by one, the judges run again after each merge, and what breaks or conflicts is set aside instead of damaging the project.
+
+```json
+{
+  "judge": "npm test",
+  "tasks": [
+    {"name": "dates", "do": "precise instruction, with expected values", "edit": "src/dates.js:10-80", "read": ["src/types.js"], "judge": "node tests/dates.test.js"},
+    {"name": "export", "do": "...", "create": "src/export.js", "judge": "node tests/export.test.js", "after": ["dates"]}
+  ]
+}
+```
+
+1. Commit first: the copies start from the last commit. Write the judges yourself and commit them too.
+2. One task = one file and its own judge, failing now, exit 0 when done. `judge` at the top is optional: it passes today and must keep passing.
+3. `freeworker team plan.json` puts the result on a new branch and prints the command to read it. Read the diff, then merge. `--apply` does the merge for you.
+4. Tasks printed `ASIDE` are yours: the reason is on the line.
+
+## It learns from failures
+
+Failures are remembered on this computer, so the same mistake is not paid twice:
+
+- a judge that cannot run (missing command, file or option) is detected before any model is called;
+- the same request that already failed starts on a stronger model with the previous error; after two failures it is refused until you change the instruction, the range or the judge (`--force` to insist);
+- a model whose work is often rejected is tried last; a team stops when the same failure comes back three times.
+
+`freeworker lessons` shows what was learned and what to change. Read it before a long campaign. Learned the hard way: give the expected values, never let the model guess them; run every judge once by hand; try 10 items before launching hundreds; run one campaign at a time; do not ask free models to find bugs by reading code, ask them to write tests that are executed.
+
+## New offers and updates
+
+The Atelier looks for new free providers every day (`freeworker news`). Creating an account or a key is always the user's action. `freeworker update` installs the latest release only if its tests pass on this computer, and goes back if it does not start. Ask the user before turning on `freeworker update --auto on`.
 
 ## Campaigns
 

@@ -20,6 +20,13 @@ elle fait tout. Sinon (Claude gratuit dans le navigateur ou sur téléphone), el
 Pas de compte, de clé ni de droits administrateur au départ : des modèles gratuits répondent tout de suite (environ
 200 demandes par heure). Pour en avoir plus, ajoute tes clés gratuites dans « Comptes & jauges ».
 
+## Nouveau dans la 0.10
+
+- **Plusieurs modèles gratuits en même temps sur un projet** : `freeworker team plan.json`. Chacun a sa copie et son test ; les résultats sont réunis un par un, retestés à chaque fois, et ce qui se contredit est mis de côté.
+- **Il apprend de ses échecs** : un test cassé est vu avant tout appel, une demande déjà ratée à l'identique n'est pas refaite, les modèles peu fiables passent en dernier. `freeworker lessons`
+- **Il cherche chaque jour de nouveaux fournisseurs gratuits** : `freeworker news`
+- **Il se met à jour**, avec essais avant et retour en arrière : `freeworker update`, ou `freeworker update --auto on`
+
 ## Installation rapide (avec l'Atelier)
 
 L'**Atelier FreeWorker** (dossier [`atelier/`](atelier/)) est une petite app de chat locale par-dessus

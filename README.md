@@ -30,6 +30,13 @@ On Windows the command is `%USERPROFILE%\.local\bin\freeworker.cmd`. Now read [A
 
 **You cannot run commands** (chat on the web or on a phone): you cannot install it yourself, so do not pretend to. Give the user the one line for their system, tell them to paste it in Terminal (Mac) or PowerShell (Windows), and ask them to paste back the last lines. Once it says `READY`, `~/.local/bin/freeworker open` opens the Atelier, where they can chat with the free models.
 
+## New in 0.10
+
+- **Several free models on the same project at once**: `freeworker team plan.json`. Each works in its own copy with its own test; results are merged one by one, tested again each time, and conflicts are set aside.
+- **It learns from its failures**: a broken test is caught before any call, an identical failed request is not repeated, unreliable models go last. `freeworker lessons`
+- **Looks for new free providers every day**: `freeworker news`
+- **Updates itself**, with tests before and a way back: `freeworker update`, or `freeworker update --auto on`
+
 ## Quick start
 
 Install the tool and the proxy first (see [Installation](#installation)). Then, from the repository you want to work in, write the judge and run one command.

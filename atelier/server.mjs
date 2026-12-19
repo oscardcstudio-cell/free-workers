@@ -1073,7 +1073,19 @@ function lancerVeille(fournisseur) {
 if (!process.env.ATELIER_DONNEES) setInterval(() => {
   const date = Date.parse(lireJson(join(DONNEES, 'veille.json'), {}).date ?? 0) || 0
   if (Date.now() - date > 7 * 24 * 3600_000) lancerVeille()
+  chaqueJour()
 }, 3600_000)
+// Une fois par jour, sur une copie installée : nouvelles offres gratuites et nouvelle version (chef/freeworker.py daily).
+// Détaché : une mise à jour redémarre ce serveur.
+function chaqueJour() {
+  const commande = join(homedir(), '.local', 'bin', process.platform === 'win32' ? 'freeworker.cmd' : 'freeworker')
+  const trace = join(DONNEES, 'chaque-jour.json')
+  if (!existsSync(commande) || Date.now() - (lireJson(trace, {}).date ?? 0) < 24 * 3600_000) return
+  ecrireJson(trace, { date: Date.now() })
+  const win = process.platform === 'win32'
+  const p = spawn(win ? `"${commande}"` : commande, ['daily'], { detached: true, windowsHide: true, stdio: 'ignore', shell: win })
+  p.on('error', () => {}); p.unref()
+}
 
 // ─────────────────────────── HTTP ───────────────────────────
 function envoyer(res, code, obj) {
