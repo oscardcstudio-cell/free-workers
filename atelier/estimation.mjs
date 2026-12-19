@@ -39,7 +39,8 @@ export function lireJournal(texte, juge = '') {
       ;(modeles[t.model] ??= []).push(s)
     })
     const reussi = run.some((t) => t.reached)
-    return { tours: run.length, reussi, termine: reussi || lot.some((l) => l.stop), secParTour: secs, modeles, lourd: estLourd(juge), fin: Date.parse(run.at(-1).at) }
+    const fin = run.length ? Date.parse(run.at(-1).at) : null
+    return { tours: run.length, reussi, termine: reussi || lot.some((l) => l.stop), secParTour: secs, modeles, lourd: estLourd(juge), fin: Number.isNaN(fin) ? null : fin }
   })
 }
 

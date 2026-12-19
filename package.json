@@ -1,6 +1,6 @@
 {
   "name": "free-workers",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Boucle d'exécution autonome sur tokens gratuits, avec juge scripté et scellé. Le CLI Claude orchestre, il n'exécute pas.",
   "type": "module",
   "bin": {
@@ -11,12 +11,17 @@
   },
   "scripts": {
     "test": "node test/seal.test.mjs && node test/isolate.test.mjs && node test/isolate-leak.test.mjs && node test/leak-recover.test.mjs && node test/probe-gate.test.mjs && node test/unjudged.test.mjs && node test/write-perimeter.test.mjs && node test/verdict-stamp.test.mjs && node test/ignore-claude-dirs.test.mjs && node test/probe-env.test.mjs && node test/cli-judge.test.mjs",
+    "test:atelier": "node atelier/test/estimation-tour-sans-modele.test.mjs && node atelier/test/file.test.mjs && node atelier/test/plafonds.test.mjs && node atelier/test/veille.test.mjs",
+    "test:chef": "python3 chef/test_campagne.py",
     "models": "node src/models.mjs",
     "probe": "node src/probe.mjs"
   },
   "files": [
     "src",
-    "scripts"
+    "scripts",
+    "atelier",
+    "chef",
+    "AGENTS.md"
   ],
   "engines": {
     "node": ">=20"

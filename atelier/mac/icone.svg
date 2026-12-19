@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <!-- Background Plate Gradients -->
+    <linearGradient id="plateGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fdfdfc" />
+      <stop offset="100%" stop-color="#e0e0dc" />
+    </linearGradient>
+
+    <!-- Plate Edge Gradient -->
+    <linearGradient id="edgeGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#cccccc" />
+      <stop offset="100%" stop-color="#999995" />
+    </linearGradient>
+
+    <!-- Head & Body Gradients -->
+    <linearGradient id="darkMetal" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#333333" />
+      <stop offset="100%" stop-color="#1a1a1a" />
+    </linearGradient>
+
+    <!-- Inner Bevel Gradient -->
+    <linearGradient id="bevelGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.8" />
+      <stop offset="100%" stop-color="#999995" stop-opacity="0.3" />
+    </linearGradient>
+  </defs>
+
+  <!-- Porcelain plate, sharp corners -->
+  <g>
+    <rect x="100" y="108" width="824" height="824" fill="#000000" opacity="0.14" />
+    <rect x="100" y="100" width="824" height="824" fill="url(#plateGrad)" />
+    <rect x="102" y="102" width="820" height="820" fill="none" stroke="url(#edgeGrad)" stroke-width="4" />
+    <rect x="116" y="116" width="792" height="792" fill="none" stroke="url(#bevelGrad)" stroke-width="4" />
+  </g>
+
+  <!-- Central Symbol: Conductor Robot (Sharp geometric elements, no rx/ry attributes) -->
+  <g>
+    
+    <!-- Conductor Baton: THICK and near black (#111111), straight diagonal bar ending in round light grey tip -->
+    <line x1="700" y1="410" x2="840" y2="270" stroke="#111111" stroke-width="38" stroke-linecap="round" />
+    <circle cx="840" cy="270" r="30" fill="#b4b4b0" stroke="#111111" stroke-width="8" />
+
+    <!-- Robot Antenna (Short) -->
+    <line x1="480" y1="270" x2="480" y2="340" stroke="#333333" stroke-width="16" stroke-linecap="round" />
+    <circle cx="480" cy="256" r="26" fill="#333333" />
+
+    <!-- Robot Main Head: 500 wide by 460 high, centered around x=480 y=560, strictly sharp corners -->
+    <rect x="230" y="330" width="500" height="460" fill="url(#darkMetal)" />
+    <rect x="230" y="330" width="500" height="460" fill="none" stroke="#555555" stroke-width="4" opacity="0.5" />
+
+    <!-- Speaker Grille / Mouth: Wide mouth made of 3 short vertical light slots -->
+    <g fill="#e4e4e0">
+      <rect x="396" y="638" width="32" height="76" />
+      <rect x="464" y="638" width="32" height="76" />
+      <rect x="532" y="638" width="32" height="76" />
+    </g>
+
+    <!-- Eyes: Two big white round eyes r about 70 -->
+    <circle cx="360" cy="490" r="70" fill="#f4f4f2" />
+    <circle cx="600" cy="490" r="70" fill="#f4f4f2" />
+
+    <!-- Dark Pupils: Both looking toward the tip of the baton (upper right) -->
+    <circle cx="388" cy="462" r="32" fill="#111111" />
+    <circle cx="628" cy="462" r="32" fill="#111111" />
+
+  </g>
+</svg>

@@ -16,21 +16,12 @@ echo; echo "Installation de la commande free-workers…"
 npm install -g "$ICI"
 
 echo "Création de l'app « Atelier FreeWorker » dans ~/Applications…"
-APP="$HOME/Applications/Atelier FreeWorker.app"
-mkdir -p "$APP/Contents/MacOS"
-cat > "$APP/Contents/Info.plist" <<PLIST
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>CFBundleName</key><string>Atelier FreeWorker</string>
-  <key>CFBundleIdentifier</key><string>local.atelier-freeworker</string>
-  <key>CFBundleExecutable</key><string>atelier</string>
-  <key>CFBundlePackageType</key><string>APPL</string>
-  <key>LSUIElement</key><true/>
-</dict></plist>
-PLIST
-printf '#!/bin/bash\nexec "%s/atelier/lancer-atelier.sh"\n' "$ICI" > "$APP/Contents/MacOS/atelier"
-chmod +x "$APP/Contents/MacOS/atelier"
+if "$ICI/atelier/mac/construire.sh" "$HOME/Applications"; then OUVRIR="Ouvre « Atelier FreeWorker » (Cmd+Espace, « Atelier »). Une seule fenêtre : ni navigateur, ni Ollama."
+else
+  echo "  · app non construite : il faut les outils d'Apple (xcode-select --install), puis relancer ce script."
+  OUVRIR="En attendant : $ICI/atelier/lancer-atelier.sh (ouvre l'Atelier dans ton navigateur)."
+fi
 echo
-echo "Terminé. Ouvre « Atelier FreeWorker » (Cmd+Espace, « Atelier »)."
+echo "Terminé. $OUVRIR"
 echo "Dans l'app : Comptes & jauges → colle tes clés gratuites (NVIDIA, Gemini, Kilo…)."
+echo "Pour une IA chef d'orchestre (Claude, Codex, Gemini…) : fais-lui lire $ICI/AGENTS.md"

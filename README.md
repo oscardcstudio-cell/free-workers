@@ -4,6 +4,8 @@ free-workers is an autonomous execution loop that runs on free-tier model tokens
 
 English version. French version: [README.fr.md](README.fr.md).
 
+**Using an AI assistant as the conductor?** Point it at [AGENTS.md](AGENTS.md): it explains how Claude, Codex, Gemini or any agent with a shell can hand small jobs to free models and check them.
+
 ## Quick start
 
 Install the tool and the proxy first (see [Installation](#installation)). Then, from the repository you want to work in, write the judge and run one command.
@@ -125,17 +127,33 @@ The `atelier/` folder holds a small local chat app on top of free-workers. You p
 
 | System | Install |
 |---|---|
-| macOS | `./installer-mac.sh`, the app "Atelier FreeWorker" appears in `~/Applications` |
+| macOS | `./installer-mac.sh`, the app "Atelier FreeWorker" is built in `~/Applications` (needs Apple's command line tools: `xcode-select --install`) |
 | Windows | `powershell -ExecutionPolicy Bypass -File installer-windows.ps1`, a shortcut appears on the desktop |
 | Linux | `npm install -g .` then `atelier/lancer-atelier.sh` |
 
-The installers check the prerequisites above and say what is missing. They download nothing themselves. Ollama is optional (local fallback model).
+The installers check the prerequisites above and say what is missing. They download nothing themselves.
 
-What the Atelier adds:
+Opening the Atelier opens one window and nothing else. The proxy and the server start in the background (`atelier/services.sh`, `services.cmd` on Windows). On macOS the window is a small native app; on Windows it is Edge without tabs, or your browser if Edge is missing; on Linux it is your browser. Ollama is optional and is never started for you.
+
+### `chef/`: one-shot jobs for free models
+
+`chef/fw` sends one small task to the best free model available, runs your judge in a sandbox, and puts the file back if the judge fails.
+
+```bash
+python3 chef/fw "What does this function return on an empty list?" src/cart.js:40-90
+python3 chef/fw "Make total() ignore null lines" -e src/cart.js:40-90 --juge "node test/cart.test.mjs"
+```
+
+`chef/campagne.py` runs hundreds of small prompts across providers, and `chef/ordre.py` ranks the models you have access to. It needs Python 3.9 or later. On native Windows there is no sandbox, so a judge needs `--libre`. Full guide: [AGENTS.md](AGENTS.md).
+
+### What the Atelier adds
+
 
 - Accounts and gauges: free API keys (NVIDIA, Gemini, Kilo, OpenRouter, Groq and others), tested when added, with per-model consumption and limits detected automatically when a provider saturates.
 - Split campaigns: one task cut into independent pieces, launched at the same time on different providers (never two on the same key while another is free).
 - Duration estimate from the history of campaigns on the machine.
+- Conversations are kept by the local server, so they no longer depend on one browser.
+- Weekly watch: every plugged-in provider is checked, new free models are measured, and the suggested order is updated.
 - Night queue: large jobs start between 23:00 and 08:00, with fresh quotas, and retry when quotas are exhausted.
 - Economy mode: the worker's context is summarised around 60k tokens and compiler output is filtered.
 - Preconfigured ranking: a mini-benchmark of 5 code-verified tests (tool call, two executed coding exercises, logic, 30k tokens of context) ranks free models by power, free reserve and speed. The author's measurements ship in `atelier/benchmark-reference.json`, so once you paste your keys, the suggested order is applied among your own accounts.

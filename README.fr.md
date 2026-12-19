@@ -8,6 +8,9 @@ La règle qui commande tout : **le CLI Claude est chef d'orchestre, il n'exécut
 Il écrit le spec avant, il lit le journal après. Entre les deux, la boucle tourne dans un
 process séparé branché sur un proxy local qui route vers des fournisseurs gratuits.
 
+**Une IA comme chef d'orchestre ?** Fais-lui lire [AGENTS.md](AGENTS.md) (en anglais) : Claude, Codex, Gemini ou
+tout agent qui a un terminal peut confier de petites tâches aux modèles gratuits et les vérifier.
+
 ## Installation rapide (avec l'Atelier)
 
 L'**Atelier FreeWorker** (dossier [`atelier/`](atelier/)) est une petite app de chat locale par-dessus
@@ -16,14 +19,22 @@ fournisseur, on lance des campagnes, on les fragmente en parallèle et on les me
 
 | Système | Installation |
 |---|---|
-| macOS | `./installer-mac.sh` → l'app « Atelier FreeWorker » apparaît dans `~/Applications` |
+| macOS | `./installer-mac.sh` → l'app « Atelier FreeWorker » est construite dans `~/Applications` (il faut les outils d'Apple : `xcode-select --install`) |
 | Windows | `powershell -ExecutionPolicy Bypass -File installer-windows.ps1` → raccourci sur le Bureau |
 | Linux | `npm install -g .` puis `atelier/lancer-atelier.sh` |
 
 Il faut d'abord : **Node.js 20+**, **Claude Code** (le CLI), et le proxy **free-claude-code**
 (`uv tool install free-claude-code`, licence AGPL, projet séparé). **Ollama** est facultatif (modèle
-local de secours). Les installeurs vérifient tout ça et disent quoi installer ; ils ne téléchargent
+local de secours) et n'est jamais lancé à ta place. Les installeurs vérifient tout ça et disent quoi installer ; ils ne téléchargent
 rien eux-mêmes.
+
+À l'ouverture, **une seule fenêtre** apparaît ; le proxy et le serveur démarrent sans rien afficher. Sur Mac c'est
+une vraie petite app, sous Windows une fenêtre Edge sans onglets (ou le navigateur si Edge manque), sous Linux le navigateur.
+
+**`chef/`** : `python3 chef/fw "consigne" -e fichier.js:40-90 --juge "commande de test"` confie une petite tâche au meilleur
+modèle gratuit disponible, lance ton juge en bac à sable et remet le fichier comme avant en cas d'échec.
+`campagne.py` répartit des centaines de petites demandes entre fournisseurs, `ordre.py` classe les modèles que tu as.
+Python 3.9 ou plus. Sous Windows sans WSL, pas de bac à sable : un juge exige `--libre`.
 
 Ce que l'Atelier ajoute :
 - **Comptes & jauges** : clés gratuites (NVIDIA, Gemini, Kilo, OpenRouter, Groq…), testées à l'ajout,

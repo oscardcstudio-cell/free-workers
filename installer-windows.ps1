@@ -11,7 +11,6 @@ Write-Host 'Vérification :'
 Verifier node 'Node.js 20 ou plus : https://nodejs.org'
 Verifier claude 'Claude Code : https://docs.claude.com/claude-code'
 Verifier fcc-server 'proxy free-claude-code : uv tool install free-claude-code (uv : https://docs.astral.sh/uv)'
-if (-not (Get-Command ollama -ErrorAction SilentlyContinue)) { Write-Host '  (facultatif) Ollama absent : https://ollama.com' }
 if ($manque) { Write-Host "`nInstalle ce qui manque, puis relance ce script."; exit 1 }
 
 Write-Host "`nInstallation de la commande free-workers…"
@@ -26,3 +25,4 @@ $lnk.WindowStyle = 7
 $lnk.Save()
 Write-Host "`nTerminé. Double-clique « Atelier FreeWorker » sur le Bureau."
 Write-Host 'Dans l''app : Comptes & jauges → colle tes clés gratuites (NVIDIA, Gemini, Kilo…).'
+Write-Host "Pour une IA chef d'orchestre (Claude, Codex, Gemini…) : fais-lui lire $ici\AGENTS.md"

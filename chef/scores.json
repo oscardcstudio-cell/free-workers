@@ -1,0 +1,13 @@
+{"note": "Examen de l'auteur, 17 au 19/12/2026 : 13 épreuves (bugs plantés, extraits sains, lecture, programmes vérifiés). Remplace ce fichier par tes propres mesures dans ~/.atelier-freeworker/scores.json.",
+ "modeles": {
+  "gemini/models/gemini-3.5-flash-lite": {"total": 12, "sans_reponse": 0, "mediane_s": 1.7},
+  "gemini/models/gemini-3.1-flash-lite": {"total": 11, "sans_reponse": 0, "mediane_s": 2.1},
+  "gemini/models/gemini-3-flash-preview": {"total": 11, "sans_reponse": 0, "mediane_s": 18},
+  "gemini/models/gemini-4-hydrogen": {"total": 8, "sans_reponse": 5, "mediane_s": 20},
+  "experiential/gpt-6-luna:free": {"total": 10, "sans_reponse": 0, "mediane_s": 6.9},
+  "experiential/deepseek-v4.1-flash-1017:free": {"total": 7, "sans_reponse": 4, "mediane_s": 5.0, "coupe": true},
+  "cohere/command-a-reasoning-08-2025": {"total": 6, "sans_reponse": 0, "mediane_s": 26.2},
+  "alibaba_cloud/qwen4-max": {"total": 12, "sans_reponse": 0, "mediane_s": 10.7},
+  "alibaba_cloud/qwen3.7-plus": {"total": 10, "sans_reponse": 2, "mediane_s": 21.4},
+  "alibaba_cloud/kimi-k3.1-pro": {"total": 12, "sans_reponse": 1, "mediane_s": 40.0, "coupe": true}
+ }}

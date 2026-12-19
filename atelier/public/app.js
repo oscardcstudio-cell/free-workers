@@ -64,7 +64,26 @@ const CLE = 'atelier.discussions.v1'
 let discussions = JSON.parse(localStorage.getItem(CLE) ?? '[]')
 let courante = discussions[0]?.id ?? null
 let occupe = false
-const sauver = () => localStorage.setItem(CLE, JSON.stringify(discussions.slice(0, 100)))
+// Copie sur le serveur (~/.atelier-freeworker/discussions.json) : les discussions suivent d'une fenêtre à l'autre (app, navigateur).
+const CLE_MAJ = 'atelier.discussions.maj'
+let envoiPrevu = null
+const garder = (maj) => { localStorage.setItem(CLE, JSON.stringify(discussions.slice(0, 100))); localStorage.setItem(CLE_MAJ, maj) }
+const confier = () => api('/api/discussions', { maj: Number(localStorage.getItem(CLE_MAJ)), liste: discussions.slice(0, 100) }).catch(() => {})
+const sauver = () => { garder(Date.now()); clearTimeout(envoiPrevu); envoiPrevu = setTimeout(confier, 400) }
+async function synchroniser() {
+  if (occupe) return
+  let s
+  try { s = await api('/api/discussions') } catch { return }
+  if (occupe) return
+  const maj = Number(localStorage.getItem(CLE_MAJ) ?? 0)
+  if (!maj && discussions.length) { // première fois dans cette fenêtre : on réunit les deux listes
+    const connus = new Set(s.liste.map((d) => d.id))
+    discussions = [...s.liste, ...discussions.filter((d) => !connus.has(d.id))].sort((x, y) => (x.id < y.id ? 1 : -1))
+    garder(Date.now()); confier()
+  } else if (s.maj > maj) { discussions = s.liste; garder(s.maj) } else if (s.maj < maj) { confier(); return } else return
+  if (!conv()) courante = discussions[0]?.id ?? null
+  rendreListe(); rendreFil()
+}
 const conv = () => discussions.find((d) => d.id === courante)
 
 function nouvelle() {
@@ -475,7 +494,7 @@ function carteCompte(f, local = false) {
   const carte = el('div', { class: 'compte' + (f.configure ? ' actif' : '') + (f.payant ? ' payant' : ''), 'data-id': f.id },
     el('div', { class: 'compte-tete' },
       f.logo ? el('img', { src: f.logo, alt: '' }) : null,
-      el('b', {}, local ? 'Ton Mac — Ollama' : f.nom), f.payant ? el('span', { class: 'pastille' }, 'carte ou payant') : null,
+      el('b', {}, local ? 'Ton Mac — Ollama' : f.nom), f.payant ? el('span', { class: 'pastille' }, 'demande une carte') : null,
       el('span', { class: 'etiquette' }, el('i', { class: 'point ' + point }), etatTxt + (f.nbCles > 1 ? ` · ${f.nbCles} clés` : ''))),
     el('div', { class: 'aide' }, f.aide, f.configure && f.raison && f.sante !== 'ok' ? el('div', { class: 'souci' }, f.raison) : null))
   if (f.configure || local) {
@@ -512,7 +531,7 @@ function carteCompte(f, local = false) {
     } }, '+ Autre clé')
     carte.append(
       el('div', { class: 'ligne' }, el('span', { class: 'etiquette', style: 'white-space:nowrap' }, 'Ma limite par jour (tokens)'), limite),
-      el('div', { class: 'ligne' }, tester, plus), retour)
+      el('div', { class: 'ligne' }, tester, plus, f.action ? el('a', { href: f.action.lien, target: '_blank', rel: 'noopener' }, f.action.texte) : null), retour)
   }
   return carte
 }
@@ -701,8 +720,18 @@ async function rafraichirEtat(redessiner = false) {
 // ─────────────── Démarrage ───────────────
 rendreListe()
 rendreFil()
+synchroniser()
+window.addEventListener('focus', synchroniser)
 rafraichirEtat()
 setInterval(rafraichirEtat, 15_000)
+
+// Une seule fenêtre : la dernière ouverte demande aux autres de se fermer.
+const fenetres = new BroadcastChannel('atelier-fenetres')
+fenetres.onmessage = () => {
+  window.close()
+  setTimeout(() => location.replace('about:blank'), 500) // Chrome refuse parfois de fermer un onglet ouvert à la main : il se vide
+}
+fenetres.postMessage('ouverte')
 $('#message').focus()
 
 // ─────────────── File d'attente ───────────────
@@ -945,3 +974,36 @@ async function rendreClassement() {
       el('thead', {}, el('tr', {}, ...['#', 'Modèle', 'Puissance', 'Épreuves', 'Vitesse', 'Réserve gratuite', 'Apte FreeWorker'].map((t) => el('th', {}, t)))),
       el('tbody', {}, ...c.lignes.map(ligne)))].filter(Boolean))
 }
+
+// ─────────────── Nouveautés : nouvelles offres gratuites, montrées une seule fois ───────────────
+let nouveautesA = 0
+async function montrerNouveautes() {
+  if (document.hidden || $('#nouveautes') || Date.now() - nouveautesA < 600_000) return
+  nouveautesA = Date.now()
+  let liste
+  try { liste = (await api('/api/nouveautes')).nouveautes.slice(-5).reverse() } catch { return }
+  if (!liste.length) return
+  const avant = document.activeElement
+  const fermer = async () => {
+    document.removeEventListener('keydown', touche); fond.remove(); avant?.focus?.()
+    try { await api('/api/nouveautes', { vus: liste.map((n) => n.id) }) } catch {}
+  }
+  const touche = (e) => { if (e.key === 'Escape') fermer() }
+  const site = (n) => el('a', { href: n.lien, target: '_blank', rel: 'noopener' }, 'Ouvrir le site ↗')
+  const fiche = (n) => n.genre.startsWith('carte')
+    ? el('div', { class: 'nouv alerte' }, el('b', {}, `Attention : ${n.nom} demande maintenant une carte`), el('div', {}, 'Cette offre n\'est peut-être plus gratuite.'), el('div', { class: 'nouv-pied' }, el('span', {}), site(n)))
+    : el('div', { class: 'nouv' },
+      el('div', { class: 'nouv-tete' }, el('b', {}, n.nom + (n.genre === 'offre changée' ? ' : l\'offre a changé' : '')), el('span', { class: 'nouv-etat' + (n.confirme ? '' : ' doute') }, n.confirme ? 'Confirmé' : 'À vérifier')),
+      el('div', {}, el('i', {}, 'Pour'), n.fort),
+      el('div', {}, el('i', {}, 'Contre'), n.defaut),
+      el('div', { class: 'nouv-pied' }, el('span', {}, [n.carte === false ? 'Sans carte' : n.carte ? 'Carte demandée' : 'Carte : non précisé', n.telephone ? 'téléphone demandé' : null, n.duree ? `durée : ${n.duree}` : null].filter(Boolean).join(' · ')), site(n)))
+  const compris = el('button', { class: 'nouv-compris', onclick: fermer }, 'Compris')
+  const fond = el('div', { id: 'nouveautes', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Nouveautés' },
+    el('div', { class: 'nouv-boite' },
+      el('div', { class: 'nouv-titre' }, el('span', {}, 'Nouveautés'), el('small', {}, `${new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}, ${liste.length} info${liste.length > 1 ? 's' : ''}`)),
+      ...liste.map(fiche),
+      el('div', { class: 'nouv-fin' }, compris)))
+  document.body.append(fond); document.addEventListener('keydown', touche); compris.focus()
+}
+montrerNouveautes()
+document.addEventListener('visibilitychange', montrerNouveautes)

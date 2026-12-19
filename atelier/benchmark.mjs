@@ -29,13 +29,12 @@ export const CANDIDATS = [
   'open_router/google/gemma-4-31b-it:free', 'open_router/recursive/flint-v1.1:free',
   'groq/openai/gpt-oss-120b', 'groq/qwen/qwen3.8-27b',
   'cohere/command-a-plus-05-2026', 'cohere/command-a-reasoning-08-2025', 'cohere/north-mini-code-1.0',
-  'vercel/zai/glm-5.3-flash', 'vercel/deepseek/deepseek-v4.1-flash', 'vercel/alibaba/qwen3.8-flash', 'vercel/moonshotai/kimi-k3-fast',
 ]
 // Jamais de modèle local (ollama/…) dans le benchmark : faire tourner un modèle de 12 milliards de
 // paramètres avec 30 k tokens de contexte sature le GPU d'un portable (vu le 2026-12-12 : Mac planté).
 // Pour le tester quand même, il faut le nommer ET ajouter --local.
 
-async function appel(modele, messages, { tools, max_tokens = 4000, timeout = 150_000 } = {}) {
+export async function appel(modele, messages, { tools, max_tokens = 4000, timeout = 150_000 } = {}) {
   const t0 = Date.now()
   const r = await fetch(`${BASE}/v1/messages`, {
     method: 'POST',

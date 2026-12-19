@@ -21,6 +21,11 @@ import { analyserEtEcrire, FICHIER_PLAFONDS, JOURNAL } from './plafonds.mjs'
 import { REGLAGES_DEFAUT, PARALLELE_MAX, choisir, choisirVoie, apresFin, dansFenetre, prochaineOuverture } from './file.mjs'
 import { historique, statistiques, estimer } from './estimation.mjs'
 import { classer, QUOTAS } from './classement.mjs'
+import { lireCleCloudflare, trouverCompte } from './cloudflare.mjs'
+import { alibabaGratuit } from './veille.mjs'
+
+// Où l'erreur est née (« @ plafonds.mjs:120 ») : l'entretien automatique s'en sert pour réparer.
+const lieu = (e) => '@ ' + (String(e?.stack).match(/\/([\w.-]+\.mjs:\d+):\d+/)?.[1] ?? '?')
 
 const PORT = Number(process.env.ATELIER_PORT ?? 8090)
 const FCC = process.env.ATELIER_FCC ?? 'http://127.0.0.1:8082'
@@ -52,23 +57,23 @@ process.env.PATH = [join(homedir(), '.local', 'bin'), '/opt/homebrew/bin', '/usr
 
 // ─────────────────────────── Fournisseurs gratuits mis en avant ───────────────────────────
 // Identifiants = ceux de fcc. Les liens viennent du catalogue de fcc (credential_url).
-// Fournisseurs gratuits, vérifiés le 2026-12-12. « payant » = demande une carte, un abonnement ou
-// des crédits : affichés en fin de liste, pour que personne ne perde son temps à les configurer.
+// Règle (17/12/2026) : QUE du gratuit. Un fournisseur qui devient payant est enlevé d'ici.
+// Carte demandée : seulement si rien ne peut être acheté sans accord (prépayé ou blocage), et en dernier (payant: true).
+// Enlevés : poolside (connexion réservée à leur organisation), cerebras, mistral, huggingface, sambanova, vercel, ollama_cloud. Regolo : à enlever après ses 30 jours d'essai.
 const GRATUITS = [
   { id: 'nvidia_nim', aide: 'Gros catalogue de modèles. Gratuit, limité en vitesse. Ton fournisseur principal.' },
   { id: 'kilo', aide: 'Passerelle Kilo : modèles Nemotron gratuits, avec un quota séparé de Nvidia. Marche même sans compte (200 requêtes/heure) ; avec un compte gratuit, la limite monte.' },
   { id: 'gemini', aide: 'Google AI Studio. Offre gratuite avec quota quotidien ; accepte les grosses requêtes de FreeWorker.' },
-  { id: 'zai_api', aide: 'Z.ai (GLM). Modèles « Flash » gratuits (glm-4.7-flash, ~1 000 requêtes/jour). Compte gratuit, sans carte.' },
-  { id: 'vercel', aide: 'Vercel AI Gateway : 5 $ de crédit offerts chaque mois (modèles éligibles à l\'offre gratuite). Compte gratuit.' },
+  { id: 'zai_api', action: { texte: 'Créer une nouvelle clé ↗', lien: 'https://z.ai/manage-apikey/apikey-list' }, aide: 'Z.ai (GLM). Modèles « Flash » gratuits (glm-4.7-flash, ~1 000 requêtes/jour). Compte gratuit, sans carte.' },
+  { id: 'cloudflare', aide: 'Workers AI : 10 000 « neurones » gratuits par jour. Colle ensemble l\'identifiant de compte et le jeton, séparés par un espace.' },
+  { id: 'alibaba_cloud', action: { texte: 'Active « Free Quota Only » pour tous les modèles ↗', lien: 'https://modelstudio.console.alibabacloud.com/ap-southeast-1/costing-balance/free-quota' }, aide: 'Les plus gros modèles (GLM 5.4, Kimi K3.1, DeepSeek V4 Pro, Qwen) : en général 1 million de tokens offerts par modèle, pendant 90 jours. ATTENTION : sans « Free Quota Only », la suite est facturée.' },
+  { id: 'regolo', aide: 'NOUVEAU. Hébergé en Europe. Essai de 30 jours : 1 million de tokens par jour, sans carte, sans débit automatique à la fin. Gros modèles ouverts (DeepSeek, Qwen, GLM). Idéal pour les campagnes de nuit. Son défaut : seulement 30 jours.' },
+  { id: 'lightning', aide: 'NOUVEAU. Beaucoup de modèles avec une seule clé, des tokens offerts à l\'inscription (une seule fois). Son défaut : demande un numéro de téléphone.' },
   { id: 'open_router', aide: 'Modèles marqués « :free » seulement. Environ 50 requêtes par jour sans recharge.' },
   { id: 'groq', aide: 'Extrêmement rapide, mais refuse les grosses requêtes de FreeWorker : idéal pour le chat.' },
   { id: 'cohere', aide: 'Clé d\'essai gratuite : 1 000 appels par mois, 20 par minute. Usage personnel seulement.' },
   { id: 'opencode_zen', aide: 'Quelques modèles gratuits, souvent épuisés dès le matin (quota partagé).' },
-  { id: 'cerebras', payant: true, aide: 'Très rapide, mais demande maintenant une carte bancaire (5 $ d\'essai sur 30 jours).' },
-  { id: 'sambanova', payant: true, aide: 'Demande une carte bancaire, même pour l\'offre gratuite.' },
-  { id: 'mistral', payant: true, aide: 'L\'API est payante : le compte gratuit ne sert qu\'à leur outil Vibe.' },
-  { id: 'ollama_cloud', payant: true, aide: 'Utilisé depuis une autre app : crédits ou abonnement requis.' },
-  { id: 'huggingface', payant: true, aide: 'Tout petits crédits gratuits chaque mois (0,10 $), vite épuisés.' },
+  { id: 'experiential', payant: true, aide: 'En dernier choix : vérifie une carte (1 $, rendu ou gardé en crédit). Ensuite 1 million de tokens gratuits par jour sur GPT-6 Luna et DeepSeek V4.1 Flash. Sans crédit, les appels s\'arrêtent : rien n\'est acheté tant que tu laisses « Auto-recharge » désactivé.' },
 ]
 const LIENS = {
   nvidia_nim: 'https://build.nvidia.com/settings/api-keys',
@@ -85,7 +90,15 @@ const LIENS = {
   zai_api: 'https://z.ai/manage-apikey/apikey-list',
   vercel: 'https://vercel.com/docs/ai-gateway',
   cohere: 'https://dashboard.cohere.com/api-keys',
+  regolo: 'https://regolo.ai/signup',
+  experiential: 'https://platform.experientiallabs.ai/settings/api-keys',
+  lightning: 'https://lightning.ai/lightning-ai/model-apis/models',
+  cloudflare: 'https://dash.cloudflare.com/?to=/:account/ai/workers-ai',
+  alibaba_cloud: 'https://www.alibabacloud.com/help/en/model-studio/get-api-key',
 }
+
+// Fournisseurs que fcc ne connaît pas : ajoutés comme « fournisseur personnalisé » quand la clé est collée.
+const PERSO = { regolo: { display_name: 'Regolo.ai', base_url: 'https://api.regolo.ai/v1' } }
 
 // ─────────────────────────── petits outils ───────────────────────────
 const lireJson = (f, defaut) => { try { return JSON.parse(readFileSync(f, 'utf8')) } catch { return defaut } }
@@ -132,7 +145,7 @@ function compter(fournisseur, modele, entree, sortie, tag = null, extra = {}) {
 }
 // Plafonds de chaque modèle : recalculés toutes les 2 minutes à partir des deux journaux.
 let plafonds = lireJson(FICHIER_PLAFONDS, { modeles: {} })
-function recalculerPlafonds() { try { plafonds = analyserEtEcrire() } catch (e) { console.error('plafonds :', e.message) } }
+function recalculerPlafonds() { try { plafonds = analyserEtEcrire() } catch (e) { console.error('plafonds :', e.message, lieu(e)) } }
 setTimeout(recalculerPlafonds, 3000)
 setInterval(recalculerPlafonds, 2 * 60_000)
 
@@ -245,17 +258,36 @@ function compteurSSE() {
 // ─────────────────────────── /v1/* : passe-plat compteur vers fcc ───────────────────────────
 // Les campagnes lancées depuis l'Atelier pointent ici (proxy: 127.0.0.1:8090) : chaque
 // requête de l'exécutant est comptée puis transmise telle quelle à fcc.
+// Choix « Automatique » (modèles nommés claude-…) : l'ordre vient de chef/ordre.py, recalculé seul d'après les examens
+// et les pannes vécues. Un modèle qui refuse est mis de côté et le suivant prend la main avant le premier mot.
+const misDeCote = new Map()
+function chaineAuto() {
+  const o = lireJson(join(DONNEES, 'ordre.json'), {}).auto ?? []
+  const sante = lireJson(join(DONNEES, 'places', 'sante.json'), {})
+  const libre = (m) => (sante[m]?.repos ?? 0) * 1000 < Date.now() && (misDeCote.get(m) ?? 0) < Date.now()
+  return o.filter((m) => alibabaGratuit(m) && libre(m)).slice(0, 5)
+}
+function ecarter(m, statut) { misDeCote.set(m, Date.now() + (statut === 413 || statut === 400 ? 60_000 : [401, 402, 403].includes(statut) ? 24 * 3600_000 : 10 * 60_000)) }
+const estAuto = (m) => /^claude-/.test(m ?? '')
+
 function passePlat(req, res, tag = null, chemin = req.url) {
   const morceaux = []
   req.on('data', (c) => morceaux.push(c))
   req.on('end', () => {
-    const corps = Buffer.concat(morceaux)
+    let corps = Buffer.concat(morceaux)
     let modele = null
-    try { modele = JSON.parse(corps.toString('utf8')).model } catch {}
+    let demande = null
+    try { demande = JSON.parse(corps.toString('utf8')); modele = demande.model } catch {}
+    const alias = modele
+    const suite = estAuto(modele) && chemin.startsWith('/v1/messages') && !chemin.includes('count_tokens') ? chaineAuto() : []
+    const essayer = () => {
+    if (suite.length) { modele = suite.shift(); corps = Buffer.from(JSON.stringify({ ...demande, model: modele })) } else if (modele !== alias) { modele = alias; corps = Buffer.concat(morceaux) }
+    if (!alibabaGratuit(modele)) return envoyer(res, 403, { type: 'error', error: { type: 'permission_error', message: HORS_QUOTA } })
     const cible = new URL(chemin, FCC)
     const entetes = { ...req.headers, host: cible.host, 'content-length': corps.length }
     delete entetes.connection
     const amont = http.request(cible, { method: req.method, headers: entetes }, (r) => {
+      if (r.statusCode >= 400 && modele !== alias) { r.resume(); ecarter(modele, r.statusCode); if (!res.destroyed) essayer(); return }
       res.writeHead(r.statusCode, r.headers)
       const estMessage = chemin.startsWith('/v1/messages') && !chemin.includes('count_tokens')
       const sse = compteurSSE()
@@ -275,8 +307,12 @@ function passePlat(req, res, tag = null, chemin = req.url) {
         compter(qui.fournisseur, qui.modele, entree, sortie, tag, { rid: r.headers['request-id'], taille: Math.round(corps.length / 4) })
       })
     })
+    // Le client a raccroché : on coupe aussi le modèle, sinon il garde une des 2 places du fournisseur.
+    res.on('close', () => { if (!res.writableFinished) amont.destroy() })
     amont.on('error', (e) => { if (!res.headersSent) res.writeHead(502, { 'content-type': 'application/json' }); res.end(JSON.stringify({ type: 'error', error: { type: 'api_error', message: `Proxy fcc injoignable : ${e.message}` } })) })
     amont.end(corps)
+    }
+    essayer()
   })
 }
 
@@ -384,7 +420,9 @@ function outilLecture(nom, entree) {
 }
 
 // Diffuse la réponse de fcc vers le navigateur, et compte au passage.
+const HORS_QUOTA = "Ce modèle n'est pas gratuit sur ce compte (ou son quota a expiré) : appel bloqué pour ne rien payer."
 async function chat(req, res, corps) {
+  if (!alibabaGratuit(corps.modele)) return envoyer(res, 403, { erreur: HORS_QUOTA })
   const { messages, modele } = corps
   const demande = {
     model: modele || 'claude-opus-5',
@@ -396,11 +434,15 @@ async function chat(req, res, corps) {
   }
   let r
   try {
-    r = await fetch(FCC + '/v1/messages', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-api-key': FCC_CLE, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify(demande),
-    })
+    for (const m of [...(estAuto(demande.model) ? chaineAuto() : []), demande.model]) {
+      r = await fetch(FCC + '/v1/messages', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-api-key': FCC_CLE, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify({ ...demande, model: m }),
+      })
+      if (r.ok || m === demande.model) break
+      ecarter(m, r.status); await r.body?.cancel()
+    }
   } catch (e) {
     return envoyer(res, 502, { erreur: `Le proxy Free Claude Code ne répond pas. Ouvre l'app « Free Claude Code ». (${e.message})` })
   }
@@ -514,7 +556,7 @@ function lancerCampagne({ titre, dossier, consigne, juge, tours_max, existant = 
     c.fin = true
     c.code = code
     bilan(basename(d), { code, secondes: Math.round((Date.now() - c.debut) / 1000), dernier: Date.now() })
-    try { c.surFin?.(code, c) } catch (e) { console.error('file :', e.message) }
+    try { c.surFin?.(code, c) } catch (e) { console.error('file :', e.message, lieu(e)) }
     let fichiers = []
     try { fichiers = readdirSync(d).filter((f) => !f.startsWith('.') && f !== 'juge-atelier.mjs').slice(0, 50) } catch {}
     diffuser('fin', { code, texte: SORTIES[code] ?? `Arrêt (code ${code}).`, dossier: d, fichiers, secondes: Math.round((Date.now() - c.debut) / 1000) })
@@ -574,7 +616,8 @@ async function voiesDisponibles() {
   try {
     const e = await etat()
     const sante = Object.fromEntries(e.fournisseurs.map((f) => [f.id, f.sante]))
-    const chaine = [e.chaine.principal, e.chaine.secondaire, ...e.chaine.secours].filter(Boolean)
+    const auto = chaineAuto()
+    const chaine = auto.length ? auto : [e.chaine.principal, e.chaine.secondaire, ...e.chaine.secours].filter(Boolean)
     const voies = [...new Set(chaine)].filter((v) => {
       const f = v.split('/')[0]
       if (f === 'ollama' || v === e.chaine.local) return false
@@ -715,7 +758,7 @@ function ajouterChantier(corps) {
 let statsCache = { t: 0, stats: null }
 function stats() {
   if (!statsCache.stats || Date.now() - statsCache.t > 600_000) {
-    try { statsCache = { t: Date.now(), stats: statistiques(historique(file.items.map((i) => i.dossier))) } } catch (e) { console.error('estimation :', e.message) }
+    try { statsCache = { t: Date.now(), stats: statistiques(historique(file.items.map((i) => i.dossier))) } } catch (e) { console.error('estimation :', e.message, lieu(e)) }
   }
   return statsCache.stats
 }
@@ -770,6 +813,7 @@ async function etat() {
   let ollama = false
   try { ollama = (await fetch('http://127.0.0.1:11434/api/version', { signal: AbortSignal.timeout(1500) })).ok } catch {}
   const statuts = Object.fromEntries((config?.provider_status ?? []).map((p) => [p.provider_id, p]))
+  const persos = config?.custom_providers ?? []
   const champs = Object.fromEntries((config?.fields ?? []).map((f) => [f.key, f]))
   const auj = usage[jour()] ?? {}
   const reqAuj = requetesDuJour[jour()] ?? {}
@@ -784,15 +828,17 @@ async function etat() {
     const quota = dernier.statut === 429 || /rate|quota|limit|capacity|overload/i.test(dernier.raison ?? '')
     return { sante: quota ? 'sature' : 'erreur', raison: conseil(id, dernier) }
   }
-  const carte = (id, aide) => {
-    const s = statuts[id] ?? {}
+  const carte = (demande, aide) => {
+    // Une fois branché, un fournisseur personnalisé porte l'identifiant donné par fcc (custom_…).
+    const id = PERSO[demande] ? (persos.find((p) => p.display_name === PERSO[demande].display_name)?.provider_id ?? demande) : demande
+    const s = statuts[id] ?? (PERSO[demande] ? { display_name: PERSO[demande].display_name, status: id === demande ? 'missing' : 'configured' } : {})
     const cle = s.configuration_keys?.[0]
     const n = champs[cle]?.value?.entries?.length ?? 0
     return {
       id,
       nom: s.display_name ?? id,
       aide,
-      lien: LIENS[id] ?? s.website_url,
+      lien: LIENS[demande] ?? s.website_url,
       logo: s.logo_filename ? `/logos/${s.logo_filename}` : null,
       statut: s.status ?? 'inconnu',
       configure: s.status === 'configured',
@@ -803,14 +849,14 @@ async function etat() {
       ...santeDe(id),
     }
   }
-  const fournisseurs = GRATUITS.map((g) => ({ ...carte(g.id, g.aide), payant: !!g.payant }))
+  const fournisseurs = GRATUITS.map((g) => ({ ...carte(g.id, g.aide), payant: !!g.payant, action: g.action ?? null }))
   const local = carte('ollama', 'Ton Mac (gemma4). Illimité, mais lent et ça chauffe.')
   local.configure = ollama
   local.statut = ollama ? 'configured' : 'arrete'
   const orInfo = fournisseurs.find((f) => f.id === 'open_router')?.configure ? await infosOpenRouter() : null
   if (orInfo) fournisseurs.find((f) => f.id === 'open_router').openrouter = orInfo
   let modeles = []
-  try { modeles = (await fcc('/admin/api/models')).models ?? [] } catch {}
+  try { modeles = ((await fcc('/admin/api/models')).models ?? []).filter((m) => alibabaGratuit(m)) } catch {}
   let secours = champs.MODEL_FALLBACKS?.value ?? []
   if (typeof secours === 'string') { try { secours = JSON.parse(secours) } catch { secours = secours.split(',') } }
   return {
@@ -893,6 +939,14 @@ function francais(m) {
 
 async function ajouterCle(fournisseur, cle) {
   cle = String(cle).trim()
+  let compte = null
+  if (fournisseur === 'cloudflare') {
+    const lu = lireCleCloudflare(cle)
+    cle = lu.jeton
+    if (!cle) throw new Error("Il manque le jeton : colle l'identifiant de compte ET le jeton, séparés par un espace.")
+    compte = lu.compte ?? await trouverCompte(cle)
+    if (!compte) throw new Error("Il manque l'identifiant de compte (32 caractères, affiché à côté du jeton dans Workers AI → Use REST API) : colle-le avec le jeton, séparés par un espace.")
+  }
   const attendus = PREFIXES[fournisseur]
   if (attendus && !attendus.some((p) => cle.startsWith(p))) {
     const vraiProprio = Object.entries(PREFIXES).find(([, ps]) => ps.some((p) => cle.startsWith(p)))?.[0]
@@ -900,8 +954,23 @@ async function ajouterCle(fournisseur, cle) {
   }
   const envTexte = (() => { try { return readFileSync(FCC_ENV, 'utf8') } catch { return '' } })()
   for (const l of envTexte.split('\n')) {
-    const m = l.match(/^([A-Z_]+_API_KEY)=/)
-    if (m && l.includes(cle)) throw new Error(`Cette clé est déjà enregistrée ailleurs (${m[1].replace('_API_KEY', '').toLowerCase()}) : tu as sans doute collé la mauvaise clé.`)
+    const m = l.match(/^([A-Z_]+_API_(?:KEY|TOKEN))=/)
+    if (m && l.includes(cle)) throw new Error(`Cette clé est déjà enregistrée ailleurs (${m[1].replace(/_API_(KEY|TOKEN)$/, '').toLowerCase()}) : tu as sans doute collé la mauvaise clé.`)
+  }
+  if (PERSO[fournisseur]) {
+    const corps = { values: {}, custom_provider: { action: 'create', values: { ...PERSO[fournisseur], api_keys: { revision: null, entries: [{ value: cle }] } } } }
+    const r = await fcc('/admin/api/config/apply', { method: 'POST', body: JSON.stringify(corps) })
+    if (r.errors?.length) throw new Error(r.errors.map((e) => francais(e.message ?? e)).join(' · '))
+    const id = (await fcc('/admin/api/config')).custom_providers?.find((p) => p.display_name === PERSO[fournisseur].display_name)?.provider_id
+    let test = null
+    try { test = await fcc(`/admin/api/providers/${id}/test`, { method: 'POST', timeout: 60_000 }) } catch (e) { test = { ok: false, message: e.message } }
+    if (test?.message) test.message = francais(test.message)
+    if (test?.ok === false) { // clé refusée : on retire, pour pouvoir recoller la bonne
+      await fcc('/admin/api/config/apply', { method: 'POST', body: JSON.stringify({ values: {}, custom_provider: { action: 'delete', provider_id: id } }) }).catch(() => {})
+      throw new Error(`${PERSO[fournisseur].display_name} refuse cette clé. Vérifie qu'elle est copiée en entier, puis recolle-la.`)
+    }
+    lancerVeille(id)
+    return { ok: true, test }
   }
   const config = await fcc('/admin/api/config')
   const s = config.provider_status.find((p) => p.provider_id === fournisseur)
@@ -912,15 +981,17 @@ async function ajouterCle(fournisseur, cle) {
   const valeur = {
     revision: champ.value?.revision ?? null,
     // Kilo : la vraie clé remplace l'accès anonyme mis par défaut (« anonymous »).
-    entries: [...(fournisseur === 'kilo' ? [] : existantes.map((_, i) => ({ retain: i }))), { value: String(cle).trim() }],
+    entries: [...(fournisseur === 'kilo' ? [] : existantes.map((_, i) => ({ retain: i }))), { value: cle }],
   }
-  const r = await fcc('/admin/api/config/apply', { method: 'POST', body: JSON.stringify({ values: { [champ.key]: valeur } }) })
+  const r = await fcc('/admin/api/config/apply', { method: 'POST', body: JSON.stringify({ values: { [champ.key]: valeur, ...(compte ? { CLOUDFLARE_ACCOUNT_ID: compte } : {}) } }) })
   if (r.errors?.length) throw new Error(r.errors.map((e) => francais(e.message ?? e)).join(' · '))
   let test = null
   try { test = await fcc(`/admin/api/providers/${fournisseur}/test`, { method: 'POST', timeout: 60_000 }) } catch (e) { test = { ok: false, message: e.message } }
   if (test?.message) test.message = francais(test.message)
   // Nouveau compte branché : l'ordre conseillé est recalculé, sauf si tu as réglé l'ordre toi-même.
-  if (test?.ok !== false && !reglages.ordreManuel) appliquerOrdreConseille().catch((e) => console.error('ordre conseillé :', e.message))
+  if (test?.ok !== false && !reglages.ordreManuel) appliquerOrdreConseille().catch((e) => console.error('ordre conseillé :', e.message, lieu(e)))
+  // Ses modèles gratuits jamais mesurés passent au benchmark, puis entrent dans l'ordre conseillé.
+  if (test?.ok !== false) lancerVeille(fournisseur)
   return { ok: true, test }
 }
 
@@ -955,30 +1026,54 @@ async function classement() {
   const e = await etat()
   const disponibles = [...e.fournisseurs.filter((f) => f.configure).map((f) => f.id), ...(e.local?.configure ? ['ollama'] : [])]
   const b = resultatsBenchmark()
-  return { date: b.date, source: b.source, disponibles, quotas: Object.fromEntries(Object.entries(QUOTAS).map(([k, v]) => [k, v.texte])), ordreManuel: !!reglages.ordreManuel, benchmark: benchmarkEnCours ? { enCours: true, lignes: benchmarkEnCours.lignes.slice(-40) } : null, ...classer(b.resultats ?? [], { disponibles }) }
+  const c = { date: b.date, source: b.source, disponibles, quotas: Object.fromEntries(Object.entries(QUOTAS).map(([k, v]) => [k, v.texte])), ordreManuel: !!reglages.ordreManuel, benchmark: benchmarkEnCours ? { enCours: true, lignes: benchmarkEnCours.lignes.slice(-40) } : null, ...classer(b.resultats ?? [], { disponibles }) }
+  const auto = chaineAuto() // l'ordre réellement suivi (chef/ordre.py)
+  if (auto.length > 1) c.conseil = { ...c.conseil, principal: auto[0], secondaire: auto[1], secours: auto.slice(1) }
+  return c
 }
 async function appliquerOrdreConseille() {
   const c = await classement()
   if (!c.conseil.principal) throw new Error('Aucun modèle conseillé parmi tes comptes branchés.')
-  await changerChaine({ principal: c.conseil.principal, secondaire: c.conseil.secondaire, secours: c.conseil.secours })
+  // ordre.json (notre examen) prime sur le benchmark général. Pas de renvoi automatique dans le proxy : il bouche les files.
+  const auto = chaineAuto()
+  await changerChaine(auto.length > 1 ? { principal: auto[0], secondaire: auto[1] } : { principal: c.conseil.principal, secondaire: c.conseil.secondaire })
   reglages.ordreManuel = false
   ecrireJson(PARAMS, reglages)
   voiesCache.t = 0
   return { ok: true, conseil: c.conseil }
 }
 let benchmarkEnCours = null
-function lancerBenchmark() {
+function lancerBenchmark(modeles = []) {
   if (benchmarkEnCours) return { deja: true }
-  const p = spawn(process.execPath, [join(ICI, 'benchmark.mjs')], { cwd: ICI, env: { ...process.env, ATELIER_URL: `http://127.0.0.1:${PORT}/c/benchmark`, ATELIER_DONNEES: DONNEES } })
+  const p = spawn(process.execPath, [join(ICI, 'benchmark.mjs'), ...modeles], { cwd: ICI, env: { ...process.env, ATELIER_URL: `http://127.0.0.1:${PORT}/c/benchmark`, ATELIER_DONNEES: DONNEES } })
   benchmarkEnCours = { lignes: [], debut: Date.now() }
   const lire = (b) => benchmarkEnCours?.lignes.push(...b.toString().split('\n').filter(Boolean))
   p.stdout.on('data', lire); p.stderr.on('data', lire)
   p.on('close', async () => {
     benchmarkEnCours = null
-    if (!reglages.ordreManuel) { try { await appliquerOrdreConseille() } catch (e) { console.error('ordre conseillé :', e.message) } }
+    if (!reglages.ordreManuel) { try { await appliquerOrdreConseille() } catch (e) { console.error('ordre conseillé :', e.message, lieu(e)) } }
   })
   return { ok: true }
 }
+
+// Veille des fournisseurs (voir veille.mjs) : une fois par semaine, et après chaque clé ajoutée.
+// Au plus 6 modèles mesurés par passage, pour ne pas vider les quotas ; le reste attend le suivant.
+let veilleEnCours = false
+function lancerVeille(fournisseur) {
+  if (process.env.ATELIER_DONNEES || veilleEnCours || benchmarkEnCours) return // instance de test : rien de lourd
+  veilleEnCours = true
+  const p = spawn(process.execPath, [join(ICI, 'veille.mjs'), ...(fournisseur ? [`--fournisseur=${fournisseur}`] : [])], { cwd: ICI, stdio: 'ignore', env: { ...process.env, ATELIER_URL: `http://127.0.0.1:${PORT}/c/veille`, ATELIER_DONNEES: DONNEES } })
+  p.on('error', () => { veilleEnCours = false })
+  p.on('close', (code) => {
+    veilleEnCours = false
+    const liste = code === 0 ? (lireJson(join(DONNEES, 'veille.json'), {}).aMesurer ?? []).slice(0, 6) : []
+    if (liste.length) lancerBenchmark(liste)
+  })
+}
+if (!process.env.ATELIER_DONNEES) setInterval(() => {
+  const date = Date.parse(lireJson(join(DONNEES, 'veille.json'), {}).date ?? 0) || 0
+  if (Date.now() - date > 7 * 24 * 3600_000) lancerVeille()
+}, 3600_000)
 
 // ─────────────────────────── HTTP ───────────────────────────
 function envoyer(res, code, obj) {
@@ -1013,7 +1108,31 @@ const serveur = http.createServer(async (req, res) => {
     if (url.pathname === '/sante') return envoyer(res, 200, { atelier: true })
     if (url.pathname.startsWith('/api/') && !origineLocale(req)) return envoyer(res, 403, { erreur: 'Origine refusée' })
 
-    if (url.pathname === '/api/etat') return envoyer(res, 200, await etat())
+    // Écran « Nouveautés » : lit ~/.atelier-freeworker/nouveautes.json si un outil l'écrit, montré une seule fois.
+    if (url.pathname === '/api/nouveautes') {
+      const f = join(DONNEES, 'nouveautes.json')
+      const n = lireJson(f, { nouveautes: [] })
+      if (req.method === 'POST') {
+        const { vus } = await lireCorps(req)
+        for (const x of n.nouveautes) if (Array.isArray(vus) && vus.includes(x.id)) x.vu = true
+        if (n.hub) ecrireJson(f, n)
+        return envoyer(res, 200, { ok: true })
+      }
+      return envoyer(res, 200, { nouveautes: n.nouveautes.filter((x) => !x.vu && /^https:\/\//.test(x.lien ?? '')) })
+    }
+    // Discussions : gardées ici pour suivre d'une fenêtre à l'autre. Une copie plus vieille n'écrase jamais la plus récente.
+    if (url.pathname === '/api/discussions') {
+      const f = join(DONNEES, 'discussions.json')
+      const garde = lireJson(f, { maj: 0, liste: [] })
+      if (req.method !== 'POST') return envoyer(res, 200, garde)
+      const { maj, liste } = await lireCorps(req)
+      if (!Array.isArray(liste) || !(maj > 0)) return envoyer(res, 400, { erreur: 'Liste attendue' })
+      if (maj >= garde.maj) { ecrireJson(`${f}.tmp`, { maj, liste: liste.slice(0, 100) }); renameSync(`${f}.tmp`, f) }
+      return envoyer(res, 200, { ok: true })
+    }
+    if (url.pathname === '/api/etat') {
+      return envoyer(res, 200, await etat())
+    }
     if (url.pathname === '/api/chat' && req.method === 'POST') return chat(req, res, await lireCorps(req))
     if (url.pathname === '/api/outil' && req.method === 'POST') {
       const { nom, entree } = await lireCorps(req)

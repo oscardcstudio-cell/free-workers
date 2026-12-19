@@ -1,0 +1,36 @@
+name: essais
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  essais:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      PYTHONUTF8: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: npm run test:atelier
+      - run: python chef/test_campagne.py
+      - run: python chef/fw --help
+      - name: Fenêtre macOS
+        if: runner.os == 'macOS'
+        run: atelier/mac/construire.sh "$RUNNER_TEMP"
+      - name: Services macOS et Linux
+        if: runner.os != 'Windows'
+        run: atelier/services.sh && sleep 3 && curl -fsS http://127.0.0.1:8090/sante && curl -fsS http://127.0.0.1:8090/ | grep -q Atelier
+      - name: Services Windows
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          call atelier\services.cmd
+          ping -n 6 127.0.0.1 >nul
+          curl -fsS http://127.0.0.1:8090/sante || (type "%USERPROFILE%\.atelier-freeworker\serveur.log" & exit /b 1)
+          curl -fsS http://127.0.0.1:8090/ | findstr Atelier >nul

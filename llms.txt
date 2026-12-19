@@ -3,8 +3,11 @@
 > Boucle d'exécution autonome sur tokens gratuits, avec juge scripté et scellé. Le CLI Claude orchestre, il n'exécute pas.
 
 ## Fichiers critiques
+- [AGENTS.md](AGENTS.md) — **à lire en premier par une IA chef d'orchestre** : découper, écrire le juge, confier avec `chef/fw`, vérifier (English)
 - [README.md](README.md) — usage, quick start (`--judge`), `.free-workers.json` spec, exit codes (English; French version: README.fr.md)
 - [BACKLOG.md](BACKLOG.md) — frictions mesurées en usage réel, une entrée par manque constaté
+- chef/fw, chef/gratuit.py, chef/campagne.py, chef/ordre.py — petites tâches en un aller-retour, campagnes multi-fournisseurs, classement, blocage des modèles facturables
+- atelier/ — app locale (server.mjs + public/), services.sh / services.cmd, fenêtre macOS dans mac/
 - src/run.mjs (747 lignes) — la boucle : exécutant headless, juge, sceau, isolation git, périmètre d'écriture, codes de sortie
 - src/probe.mjs — sonde de disponibilité des modèles, lancée avant le premier tour
 - src/models.mjs — catalogue et sélection des modèles gratuits

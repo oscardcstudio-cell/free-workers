@@ -219,3 +219,21 @@ table.table-classement th { text-align: left; font-size: 11px; text-transform: u
 table.table-classement td { padding: 7px 8px; border-bottom: 1px solid var(--trait); vertical-align: top; }
 table.table-classement td .aide { font-size: 11px; }
 table.table-classement td:nth-child(2) { min-width: 190px; } table.table-classement td:nth-child(6) { max-width: 220px; }
+
+/* ── nouveautés ── */
+#nouveautes { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: rgba(0, 0, 0, .72); line-height: 1.5; }
+.nouv-boite { width: min(540px, 100%); max-height: 100%; overflow-y: auto; background: #161616; border: 1px solid var(--trait-fort); }
+.nouv-titre { display: flex; justify-content: space-between; align-items: baseline; padding: 16px 20px; border-bottom: 1px solid var(--trait-fort); font-size: 18px; font-weight: 500; color: #fff; }
+.nouv-titre small { font-size: 12px; font-weight: 400; color: #a8a8a8; }
+.nouv { padding: 16px 20px; border-bottom: 1px solid #2c2c2c; color: #e4e4e4; }
+.nouv b { font-size: 15px; font-weight: 500; color: #fff; }
+.nouv i { display: inline-block; min-width: 54px; font-style: normal; color: #a8a8a8; }
+.nouv a { color: #fff; text-underline-offset: 3px; }
+.nouv.alerte { background: #202020; }
+.nouv-tete { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px; }
+.nouv-etat { font-size: 12px; color: #d8d8d8; border: 1px solid #5a5a5a; padding: 1px 8px; white-space: nowrap; }
+.nouv-etat.doute { border-style: dashed; }
+.nouv-pied { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; }
+.nouv-pied span { font-size: 12px; color: #a8a8a8; }
+.nouv-fin { display: flex; justify-content: flex-end; padding: 14px 20px; }
+.nouv-compris { background: #fff; color: #0d0d0d; border: 0; border-radius: 0; padding: 7px 20px; font-weight: 500; }
