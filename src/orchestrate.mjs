@@ -76,7 +76,14 @@ const derniereDecision = journal().filter((l) => l.tick === 'décision').at(-1)
 // sonde et opus répond « fini » (2026-10-28). Le tick le rallume, et un « fini » posé pendant la
 // panne ne bloque plus une fois le proxy revenu.
 const SONDE = conf.probe ?? 'node scripts/sonde-proxy.mjs'
-const proxyOk = () => spawnSync(SONDE, { cwd: CIBLE, shell: true }).status === 0
+// Une sonde qui ne rend pas la main (modèle muet) a tenu le tick 5 à 11 min : elle est coupée.
+const proxyOk = () => spawnSync(SONDE, { cwd: CIBLE, shell: true, timeout: 60000 }).status === 0
+// Mission finie et aucune panne à rattraper : on sort avant la sonde, qui coûte une requête
+// gratuite par tick pour rien.
+const dejaFini = derniereDecision?.decision === 'fini' && derniereDecision.empreinteMission === empreinteMission
+const arretSurSonde = journal().filter((l) => l.tick === 'campagne terminée').at(-1)?.stop === 'sonde de disponibilité'
+const sortirFini = () => { note({ tick: 'mission accomplie, en attente d\'une nouvelle mission', empreinteMission }); process.exit(0) }
+if (dejaFini && !arretSurSonde) sortirFini()
 let proxyRepond = proxyOk()
 if (!proxyRepond && process.platform === 'win32') {
   // Par sa propre tâche planifiée : un process lancé d'ici meurt avec la tâche du tick (constaté
@@ -87,8 +94,8 @@ if (!proxyRepond && process.platform === 'win32') {
     proxyRepond = proxyOk()
   }
 }
-const finiPendantPanne = derniereDecision?.decision === 'fini' && proxyRepond && journal().filter((l) => l.tick === 'campagne terminée').at(-1)?.stop === 'sonde de disponibilité'
-if (derniereDecision?.decision === 'fini' && derniereDecision.empreinteMission === empreinteMission && !finiPendantPanne) { note({ tick: 'mission accomplie, en attente d\'une nouvelle mission', empreinteMission }); process.exit(0) }
+// Ici, « fini » a été posé pendant une panne : il ne bloque plus si le proxy est revenu.
+if (dejaFini && !proxyRepond) sortirFini()
 
 // 2. Plafond journalier de décisions (chaque décision = un appel opus).
 const aujourdhui = new Date().toISOString().slice(0, 10)
