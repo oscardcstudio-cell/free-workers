@@ -1,4 +1,6 @@
 #!/bin/bash
+# Compile sur Mac l'application Atelier à partir du code Swift, la signe localement et l'installe dans Applications ou le dossier indiqué.
+# Lancer : bash atelier/mac/construire.sh [dossier]
 # Construit « Atelier FreeWorker.app » : mac/construire.sh [dossier de destination, par défaut ~/Applications]
 set -e
 ICI="$(cd "$(dirname "$0")" && pwd)"; ATELIER="$(dirname "$ICI")"; DEST="${1:-$HOME/Applications}"
