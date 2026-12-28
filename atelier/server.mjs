@@ -68,6 +68,7 @@ const GRATUITS = [
   { id: 'cloudflare', aide: 'Workers AI : 10 000 « neurones » gratuits par jour. Colle ensemble l\'identifiant de compte et le jeton, séparés par un espace.' },
   { id: 'alibaba_cloud', action: { texte: 'Active « Free Quota Only » pour tous les modèles ↗', lien: 'https://modelstudio.console.alibabacloud.com/ap-southeast-1/costing-balance/free-quota' }, aide: 'Les plus gros modèles (GLM 5.4, Kimi K3.1, DeepSeek V4 Pro, Qwen) : en général 1 million de tokens offerts par modèle, pendant 90 jours. ATTENTION : sans « Free Quota Only », la suite est facturée.' },
   { id: 'regolo', aide: 'NOUVEAU. Hébergé en Europe. Essai de 30 jours : 1 million de tokens par jour, sans carte, sans débit automatique à la fin. Gros modèles ouverts (DeepSeek, Qwen, GLM). Idéal pour les campagnes de nuit. Son défaut : seulement 30 jours.' },
+  { id: 'publicai', aide: 'NOUVEAU. ONG suisse : Apertus 8B et 70B (EPFL/ETH), plus ALIA et SEA-LION. Compte gratuit sans carte, 2 $ de crédit offerts puis payant au token : à surveiller. Idéal pour du tri et du français.' },
   { id: 'lightning', aide: 'NOUVEAU. Beaucoup de modèles avec une seule clé, des tokens offerts à l\'inscription (une seule fois). Son défaut : demande un numéro de téléphone.' },
   { id: 'open_router', aide: 'Modèles marqués « :free » seulement. Environ 50 requêtes par jour sans recharge.' },
   { id: 'groq', aide: 'Extrêmement rapide, mais refuse les grosses requêtes de FreeWorker : idéal pour le chat.' },
@@ -91,6 +92,7 @@ const LIENS = {
   vercel: 'https://vercel.com/docs/ai-gateway',
   cohere: 'https://dashboard.cohere.com/api-keys',
   regolo: 'https://regolo.ai/signup',
+  publicai: 'https://platform.publicai.co/',
   experiential: 'https://platform.experientiallabs.ai/settings/api-keys',
   lightning: 'https://lightning.ai/lightning-ai/model-apis/models',
   cloudflare: 'https://dash.cloudflare.com/?to=/:account/ai/workers-ai',
@@ -98,7 +100,7 @@ const LIENS = {
 }
 
 // Fournisseurs que fcc ne connaît pas : ajoutés comme « fournisseur personnalisé » quand la clé est collée.
-const PERSO = { regolo: { display_name: 'Regolo.ai', base_url: 'https://api.regolo.ai/v1' } }
+const PERSO = { regolo: { display_name: 'Regolo.ai', base_url: 'https://api.regolo.ai/v1' }, publicai: { display_name: 'Public AI (Apertus)', base_url: 'https://api.publicai.co/v1' } }
 
 // ─────────────────────────── petits outils ───────────────────────────
 const lireJson = (f, defaut) => { try { return JSON.parse(readFileSync(f, 'utf8')) } catch { return defaut } }
