@@ -8,6 +8,7 @@ import json, os, time, urllib.request
 import gratuit
 I = os.path.dirname(os.path.abspath(__file__)); D = os.path.expanduser('~/.atelier-freeworker'); F = D + '/ordre.json'
 PETITS_SEULEMENT = ('groq/',)                          # refusent les gros textes
+DERNIERS = ('swiss-ai/apertus-v1.5-70b',)              # Public AI : crédit offert une seule fois, donc après tous les autres et jamais en campagne
 RARES = ('alibaba_cloud/', 'cohere/', 'open_router/')  # réserve unique ou minuscule : jamais en tête du trafic courant
 
 def lire(f, d):
@@ -42,7 +43,9 @@ def calcule():
     vite = lambda x: x['juste'] * x['fiable'] - min(x['s'], 60) / 100
     rare, petit = (lambda x: x['modele'].startswith(RARES)), (lambda x: x['modele'].startswith(PETITS_SEULEMENT))
     courant = tri(vite, lambda x: not rare(x) and not petit(x)) + tri(vite, lambda x: rare(x) and not petit(x))
-    return {'date': time.strftime('%F %H:%M'), 'petit': (tri(vite, lambda x: not rare(x)) or courant)[:5], 'gros': courant[:6], 'auto': courant,
+    # un fournisseur ajouté à la main s'appelle custom_<numéro propre à la machine>
+    fin = [m for d in DERNIERS for m in sorted(B or ()) if m.startswith('custom_') and m.endswith('/' + d)]
+    return {'date': time.strftime('%F %H:%M'), 'petit': (tri(vite, lambda x: not rare(x)) or courant)[:5] + fin, 'gros': courant[:6] + fin, 'auto': courant,
             'fort': tri(lambda x: x['juste'] * 2 + x['fiable'] * .5 - min(x['s'], 120) / 400, lambda x: not petit(x))[:5], 'detail': sorted(L, key=lambda x: -x['juste'])}
 
 def ecrit():
